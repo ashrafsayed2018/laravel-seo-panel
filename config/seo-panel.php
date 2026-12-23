@@ -114,4 +114,28 @@ return [
         'same_as' => null, // profile addresses
     ],
 
+    /*
+     | "Suggest with AI" buttons for the title and the description. The title, description and the
+     | first part of the article are sent to the service. Nothing is changed until the writer picks
+     | a suggestion. Bind Ashraf\SeoPanel\Contracts\WritingAssistant to use another service.
+     */
+    'ai' => [
+        'enabled' => (bool) env('SEO_PANEL_AI', false),
+        'key' => env('SEO_PANEL_AI_KEY'), // https://platform.claude.com
+        'model' => env('SEO_PANEL_AI_MODEL', 'claude-haiku-5-5'),
+        'version' => '2026-10-21',
+        'per_minute' => 10, // requests per user
+    ],
+
+    /*
+     | Google Search numbers for the dashboard: php artisan seo-panel:search-console
+     | site        : 'sc-domain:example.com' or 'https://www.example.com/'
+     | credentials : path of a service account JSON file, outside the public folder. Add the
+     |               account's e-mail address as a user of the property in Search Console.
+     */
+    'search_console' => [
+        'site' => env('SEO_PANEL_GSC_SITE'),
+        'credentials' => env('SEO_PANEL_GSC_CREDENTIALS'),
+    ],
+
 ];

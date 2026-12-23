@@ -43,6 +43,12 @@ return [
         'title' => 'Keyword in title',
     ],
     'conflicts_tip' => 'Choose a more specific keyword, or improve the existing page instead of adding an article.',
+    'ai_errors' => [
+        'unavailable' => 'AI suggestions are switched off.',
+        'no_keyword' => 'Enter a focus keyword first.',
+        'too_many' => 'Too many requests. Wait a minute and try again.',
+        'failed' => 'No suggestions this time. Try again later.',
+    ],
     'status' => [
         'good' => 'Good',
         'ok' => 'Could improve',

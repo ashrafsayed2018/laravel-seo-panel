@@ -3,7 +3,12 @@
 namespace Ashraf\SeoPanel;
 
 use Ashraf\SeoPanel\Console\RescoreCommand;
+use Ashraf\SeoPanel\Console\SearchConsoleCommand;
+use Ashraf\SeoPanel\Contracts\SearchConsole;
+use Ashraf\SeoPanel\Contracts\WritingAssistant;
 use Ashraf\SeoPanel\Http\Middleware\HandleMissingPages;
+use Ashraf\SeoPanel\Services\ClaudeAssistant;
+use Ashraf\SeoPanel\Services\GoogleSearchConsole;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
@@ -16,6 +21,9 @@ class SeoPanelServiceProvider extends ServiceProvider
 
         // Rows read by ConflictFinder, kept for one request or queue job
         $this->app->scoped('seo-panel.rows', fn () => new \ArrayObject);
+
+        $this->app->bindIf(WritingAssistant::class, ClaudeAssistant::class);
+        $this->app->bindIf(SearchConsole::class, GoogleSearchConsole::class);
     }
 
     public function boot(): void
@@ -43,7 +51,7 @@ class SeoPanelServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RescoreCommand::class]);
+            $this->commands([RescoreCommand::class, SearchConsoleCommand::class]);
             $this->publishes([__DIR__.'/../config/seo-panel.php' => config_path('seo-panel.php')], 'seo-panel-config');
             $this->publishes([__DIR__.'/../resources/lang' => $this->app->langPath('vendor/seo-panel')], 'seo-panel-lang');
             $this->publishes([__DIR__.'/../resources/views' => resource_path('views/vendor/seo-panel')], 'seo-panel-views');

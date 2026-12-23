@@ -2,10 +2,15 @@
 
 namespace Ashraf\SeoPanel\Livewire;
 
+use Ashraf\SeoPanel\Contracts\WritingAssistant;
 use Ashraf\SeoPanel\Models\SeoMeta;
+use Ashraf\SeoPanel\Support\Checks;
 use Ashraf\SeoPanel\Support\ConflictFinder;
+use Ashraf\SeoPanel\Support\Html;
+use Ashraf\SeoPanel\Support\LinkSuggester;
 use Ashraf\SeoPanel\Support\SeoScore;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
@@ -84,23 +89,90 @@ trait WithSeoPanel
         return ConflictFinder::primaryOwners($locale, $keywords, $this->seoPanelType, $this->seoPanelId);
     }
 
+    /** Pages of the site this text could link to. */
+    public function linkSuggestions(string $locale): array
+    {
+        return LinkSuggester::suggest($locale, $this->seoPanelInput($locale)['html'], $this->seoPanelType, $this->seoPanelId);
+    }
+
+    /**
+     * Ideas for the writer to choose from. Never changes the form.
+     *
+     * @return array{suggestions: list<string>, error: ?string}
+     */
+    public function suggestWithAi(string $locale, string $field): array
+    {
+        $fail = fn (string $key) => ['suggestions' => [], 'error' => __("seo-panel::panel.ai_errors.{$key}")];
+        $limit = ['title' => 'title_length', 'description' => 'description_length'][$field] ?? null;
+
+        if (! config('seo-panel.ai.enabled') || $limit === null || ! in_array($locale, config('seo-panel.locales', []), true)) {
+            return $fail('unavailable');
+        }
+
+        $input = $this->seoPanelInput($locale);
+
+        if (trim($input['keyword']) === '') {
+            return $fail('no_keyword');
+        }
+
+        $allowed = RateLimiter::attempt('seo-panel-ai:'.(auth()->id() ?? request()->ip()), max(1, (int) config('seo-panel.ai.per_minute', 10)), fn () => true);
+
+        if (! $allowed) {
+            return $fail('too_many');
+        }
+
+        [$min, $max] = Checks::limit($limit)['good'];
+
+        try {
+            $lines = app(WritingAssistant::class)->suggest($field, [
+                'locale' => $locale,
+                'keyword' => $input['keyword'],
+                'title' => $input['title'],
+                'description' => $input['description'],
+                'text' => mb_substr(Html::line($input['html']), 0, 6000),
+                'min' => $min,
+                'max' => $max,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $fail('failed');
+        }
+
+        // Lists and quotes some models add in spite of the instructions
+        $clean = array_map(fn ($line) => preg_replace(['/^\s*(?:[-*•]|[0-9٠-٩]{1,2}[.)])\s+/u', '/^[\s"“”«»]+|[\s"“”«»]+$/u'], '', mb_scrub((string) $line, 'UTF-8')), $lines);
+        $clean = array_slice(array_values(array_unique(array_filter($clean, fn ($line) => $line !== '' && mb_strlen($line) <= 300))), 0, 3);
+
+        return $clean ? ['suggestions' => $clean, 'error' => null] : $fail('failed');
+    }
+
+    /** What SeoScore::analyze() needs, from the form as it is now. */
+    private function seoPanelInput(string $locale): array
+    {
+        $read = function (string $field) use ($locale): string {
+            $value = data_get($this, str_replace('{locale}', $locale, config("seo-panel.fields.{$field}")));
+
+            return is_scalar($value) ? (string) $value : '';
+        };
+        $keyword = is_string($this->focusKeywords[$locale] ?? null) ? $this->focusKeywords[$locale] : '';
+        // Like the panel: Google sees the SEO title when there is one
+        $seoTitle = config('seo-panel.meta') && is_string($this->seoMeta[$locale]['title'] ?? null) ? trim($this->seoMeta[$locale]['title']) : '';
+
+        return [
+            'keyword' => $keyword,
+            'title' => $seoTitle !== '' ? $seoTitle : $read('title'),
+            'slug' => $read('slug'),
+            'description' => $read('description'),
+            'html' => $read('content'),
+            'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
+            'conflicts' => trim($keyword) !== '' ? ConflictFinder::find($locale, $keyword, $this->seoPanelType, $this->seoPanelId) : [],
+        ];
+    }
+
     /** The panel's score for the form as it is now, calculated on the server. */
     public function seoScore(string $locale): int
     {
-        $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), config('seo-panel.fields'));
-        $keyword = (string) ($this->focusKeywords[$locale] ?? '');
-        // Like the panel: Google sees the SEO title when there is one
-        $seoTitle = config('seo-panel.meta') ? trim((string) ($this->seoMeta[$locale]['title'] ?? '')) : '';
-
-        return SeoScore::analyze([
-            'keyword' => $keyword,
-            'title' => $seoTitle !== '' ? $seoTitle : (string) data_get($this, $fields['title']),
-            'slug' => (string) data_get($this, $fields['slug']),
-            'description' => (string) data_get($this, $fields['description']),
-            'html' => (string) data_get($this, $fields['content']),
-            'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
-            'conflicts' => trim($keyword) !== '' ? ConflictFinder::find($locale, $keyword, $this->seoPanelType, $this->seoPanelId) : [],
-        ])['score'];
+        return SeoScore::analyze($this->seoPanelInput($locale))['score'];
     }
 
     /**
