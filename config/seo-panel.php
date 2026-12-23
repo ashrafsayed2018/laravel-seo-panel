@@ -1,0 +1,48 @@
+<?php
+
+return [
+
+    // Content languages. A single-language site can use ['ar'] or ['en'].
+    'locales' => ['ar', 'en'],
+
+    /*
+     | Livewire properties the panel reads. {locale} becomes ar / en.
+     | Arrays work too: 'title' => 'title.{locale}'. Single language: 'title' => 'title'.
+     */
+    'fields' => [
+        'title' => '{locale}_title',
+        'slug' => '{locale}_slug',
+        'description' => '{locale}_meta_description',
+        'content' => '{locale}_content',
+    ],
+
+    // Path shown in the Google preview, before the slug
+    'preview_path' => [
+        'ar' => 'ar/blog',
+        'en' => 'blog',
+    ],
+
+    /*
+     | Pages checked for duplicate keywords.
+     |
+     | title / slug : database columns. {locale} is optional. JSON columns from
+     |                spatie/laravel-translatable are read automatically.
+     | where        : only pages matching this can compete (e.g. published ones).
+     | match        : 'contains' also warns when the title merely contains the keyword,
+     |                'exact' only when the title is the keyword.
+     | url          : one pattern, or one per language.
+     | label        : 'title' or 'service' (texts in the language files).
+     */
+    'sources' => [
+        // [
+        //     'model' => App\Models\Article::class,
+        //     'title' => '{locale}_title',
+        //     'slug' => '{locale}_slug',
+        //     'where' => ['is_published' => true],
+        //     'match' => 'contains',
+        //     'url' => ['ar' => '/ar/blog/{slug}', 'en' => '/blog/{slug}'],
+        //     'label' => 'title',
+        // ],
+    ],
+
+];

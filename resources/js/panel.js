@@ -1,0 +1,105 @@
+import { analyze } from './analyze.js'
+
+const ORDER = { bad: 0, ok: 1, good: 2 }
+
+let context
+const textWidth = (text) => {
+    context ??= document.createElement('canvas').getContext('2d')
+    context.font = '20px Arial, sans-serif'
+    return context.measureText(text).width
+}
+
+/** Cut at a word, like a search result. */
+const clip = (text, fits) => {
+    if (fits(text)) return text
+    const words = text.split(' ')
+    while (words.length > 1 && !fits(words.join(' ') + ' ...')) words.pop()
+    return words.join(' ') + ' ...'
+}
+
+/** Reads 'ar_title' or 'title.ar' from the Livewire component. */
+const read = (wire, path) => {
+    const [first, ...rest] = path.split('.')
+    return rest.reduce((value, key) => value?.[key], wire[first]) ?? ''
+}
+
+const register = () => {
+    if (window.__ashrafSeoPanel) return
+    window.__ashrafSeoPanel = true
+
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels }) => ({
+        rtl,
+        labels,
+        device: 'mobile',
+        score: 0,
+        checks: [],
+        conflicts: [],
+        keyword: '',
+        title: '',
+        description: '',
+        slug: '',
+
+        init() {
+            const wire = this.$wire
+            let timer
+            let lookup
+            let lookedUp = null
+            this.keyword = read(wire, `focusKeywords.${lang}`)
+            this.$watch('keyword', (value) => wire.$set(`focusKeywords.${lang}`, value, false))
+
+            window.Alpine.effect(() => {
+                const input = {
+                    keyword: this.keyword,
+                    title: String(read(wire, fields.title)),
+                    slug: String(read(wire, fields.slug)),
+                    description: String(read(wire, fields.description)),
+                    html: String(read(wire, fields.content)),
+                    conflicts: this.conflicts,
+                    host,
+                }
+                clearTimeout(timer)
+                timer = setTimeout(() => {
+                    const result = analyze(input)
+                    this.score = result.score
+                    this.checks = result.checks.sort((a, b) => ORDER[a.status] - ORDER[b.status])
+                    this.title = input.title.trim()
+                    this.description = input.description.trim()
+                    this.slug = input.slug
+                }, 150)
+
+                if (input.keyword !== lookedUp) {
+                    lookedUp = input.keyword
+                    clearTimeout(lookup)
+                    lookup = setTimeout(async () => {
+                        const asked = this.keyword
+                        const found = asked.trim() ? await wire.keywordConflicts(lang, asked) : []
+                        if (asked === this.keyword) this.conflicts = found
+                    }, 500)
+                }
+            })
+        },
+
+        get tone() {
+            return this.score >= 80 ? 'good' : this.score >= 50 ? 'ok' : 'bad'
+        },
+        message(check) {
+            return (this.labels.checks[check.id]?.[check.status] ?? check.id).replace(':n', check.n)
+        },
+        get previewTitle() {
+            // Titles wrap to two lines on phones
+            const max = this.device === 'mobile' ? 640 : 580
+            return clip(this.title || this.labels.empty_title, (t) => textWidth(t) <= max)
+        },
+        get previewDescription() {
+            const max = this.device === 'mobile' ? 120 : 158
+            return clip(this.description || this.labels.empty_description, (t) => [...t].length <= max)
+        },
+        get previewUrl() {
+            return [host, ...path.split('/'), this.slug].filter(Boolean).join(' › ')
+        },
+    }))
+}
+
+// Alpine may already be running after wire:navigate
+if (window.Alpine) register()
+else document.addEventListener('alpine:init', register)

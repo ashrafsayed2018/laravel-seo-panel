@@ -1,0 +1,4 @@
+* text=auto eol=lf
+/tests export-ignore
+/phpunit.xml export-ignore
+/package.json export-ignore

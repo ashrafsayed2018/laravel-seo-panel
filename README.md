@@ -1,0 +1,144 @@
+# Laravel SEO Panel
+
+A Rank Math style SEO panel for your own Livewire article editor.
+
+- Focus keyword per article and per language
+- Live score out of 100 while typing, calculated in the browser
+- Google preview for mobile and desktop
+- Arabic-aware matching: أ/ا, ة/ه, ى/ي, tashkeel, Arabic numerals, "ال" and "بال"
+- Warning when another page already targets the same keyword
+- Arabic and English interface
+
+Requires PHP 8.2+, Laravel 11 to 13 and Livewire 3.5+ or 4. No Tailwind, Filament or build step needed.
+It does not work in WordPress, or in forms that don't use Livewire.
+
+The score is a writing checklist, not a ranking guarantee.
+
+## Install
+
+Add the repository to the app's `composer.json`:
+
+```json
+"repositories": [
+    { "type": "vcs", "url": "git@github.com:ashrafsayed2018/laravel-seo-panel.git" }
+]
+```
+
+Without GitHub, copy the package into the app and use this entry instead:
+
+```json
+{ "type": "path", "url": "packages/laravel-seo-panel", "options": { "symlink": false } }
+```
+
+Then run (for the path version, use `ashraf/laravel-seo-panel:@dev`):
+
+```bash
+composer require ashraf/laravel-seo-panel
+php artisan vendor:publish --tag=seo-panel-config
+php artisan migrate
+```
+
+This creates one table, `seo_focus_keywords`. Your own tables are not changed.
+
+## Set up
+
+**1. Model**
+
+```php
+use Ashraf\SeoPanel\Concerns\HasFocusKeywords;
+
+class Article extends Model
+{
+    use HasFocusKeywords;
+}
+```
+
+**2. Livewire create and edit components**
+
+```php
+use Ashraf\SeoPanel\Livewire\WithSeoPanel;
+
+class Edit extends Component
+{
+    use WithSeoPanel;
+
+    public function mount(Article $article)
+    {
+        $this->loadFocusKeywords($article); // edit page only
+    }
+
+    public function save()
+    {
+        // ... validate and save the article first
+        $this->saveFocusKeywords($article);
+    }
+}
+```
+
+**3. View**, inside the component's form:
+
+```blade
+<x-seo-panel locale="ar" />
+<x-seo-panel locale="en" />
+```
+
+**4. Duplicate check**, in `config/seo-panel.php`:
+
+```php
+'sources' => [
+    [
+        'model' => App\Models\Article::class,
+        'title' => '{locale}_title',
+        'slug' => '{locale}_slug',
+        'where' => ['is_published' => true],
+        'url' => ['ar' => '/ar/blog/{slug}', 'en' => '/blog/{slug}'],
+    ],
+    [
+        'model' => App\Models\Service::class,
+        'title' => '{locale}_title',
+        'slug' => '{locale}_slug',
+        'where' => ['is_active' => true],
+        'match' => 'exact',
+        'url' => ['ar' => '/ar/services/{slug}', 'en' => '/services/{slug}'],
+        'label' => 'service',
+    ],
+],
+```
+
+Every model listed here needs a `title` column. Leave `sources` empty to turn the check off.
+
+## Different field names
+
+The panel reads your Livewire properties. The defaults are `ar_title`, `ar_slug`, `ar_meta_description` and `ar_content` (and `en_...`). Change them in `fields`:
+
+| Your component | `fields` value |
+|---|---|
+| `$ar_title`, `$en_title` | `'title' => '{locale}_title'` |
+| `$title['ar']`, `$title['en']` | `'title' => 'title.{locale}'` |
+| `$title` (one language) | `'title' => 'title'` and `'locales' => ['ar']` |
+
+Or for one page only:
+
+```blade
+<x-seo-panel locale="ar" :fields="['content' => 'body_ar']" path="ar/services" />
+```
+
+In `sources`, JSON columns from `spatie/laravel-translatable` are read automatically: use `'title' => 'title'`.
+
+A rich text editor must update its Livewire property while typing (for example with `@entangle`), otherwise the content checks only refresh when the property does.
+
+## Customize
+
+```bash
+php artisan vendor:publish --tag=seo-panel-lang    # texts
+php artisan vendor:publish --tag=seo-panel-views   # markup
+```
+
+## Develop
+
+```bash
+composer install && composer test
+npm install && npm test && npm run build   # after changing resources/js
+```
+
+`src/Support/KeywordNormalizer.php` and `resources/js/normalize.js` must stay identical in behaviour. Both are tested against `tests/fixtures/keyword-normalization.json`.

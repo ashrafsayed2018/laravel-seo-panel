@@ -1,0 +1,47 @@
+<?php
+
+namespace Ashraf\SeoPanel\Support;
+
+/**
+ * Makes Arabic/English spelling variants comparable, e.g.
+ * "صيانة الغسالات بالكويت" and "صيانه غسالات في الكويت".
+ *
+ * Keep in sync with resources/js/normalize.js.
+ * Both are tested against tests/fixtures/keyword-normalization.json.
+ */
+class KeywordNormalizer
+{
+    private const STOP_WORDS = ['في', 'من', 'علي', 'عن', 'الي', 'و', 'the', 'a', 'an', 'in', 'of', 'for', 'to', 'and'];
+
+    /** @return list<string> */
+    public static function tokens(?string $text): array
+    {
+        $text = mb_strtolower((string) $text, 'UTF-8');
+        $text = preg_replace('/[\x{0610}-\x{061A}\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $text);
+        $text = strtr($text, [
+            'أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ى' => 'ي', 'ة' => 'ه', 'ؤ' => 'و', 'ئ' => 'ي',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+
+        $tokens = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) as $token) {
+            if (in_array($token, self::STOP_WORDS, true)) {
+                continue;
+            }
+            // Article "ال", alone or joined to و / ب / ك / ف / ل
+            $tokens[] = preg_replace('/^(?:[وبكف]?ال|لل)+(?=\p{L}{3})/u', '', $token);
+        }
+
+        return $tokens;
+    }
+
+    public static function key(?string $text): string
+    {
+        return implode(' ', self::tokens($text));
+    }
+
+    public static function contains(?string $text, string $key): bool
+    {
+        return $key !== '' && str_contains(' '.self::key($text).' ', ' '.$key.' ');
+    }
+}

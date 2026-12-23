@@ -1,0 +1,11 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "esbuild resources/js/panel.js --bundle --minify --charset=utf8 --target=es2022 --format=iife --outfile=dist/seo-panel.js",
+        "test": "node --test tests/js/*.test.mjs"
+    },
+    "devDependencies": {
+        "esbuild": "^0.25.0"
+    }
+}

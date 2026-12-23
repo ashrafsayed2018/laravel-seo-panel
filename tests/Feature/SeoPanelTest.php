@@ -1,0 +1,170 @@
+<?php
+
+namespace Ashraf\SeoPanel\Tests\Feature;
+
+use Ashraf\SeoPanel\Concerns\HasFocusKeywords;
+use Ashraf\SeoPanel\Livewire\WithSeoPanel;
+use Ashraf\SeoPanel\Models\FocusKeyword;
+use Ashraf\SeoPanel\SeoPanelServiceProvider;
+use Ashraf\SeoPanel\Support\ConflictFinder;
+use Ashraf\SeoPanel\Support\KeywordNormalizer;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Component;
+use Livewire\Livewire;
+use Livewire\LivewireServiceProvider;
+use Orchestra\Testbench\TestCase;
+
+class SeoPanelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function getPackageProviders($app): array
+    {
+        return [LivewireServiceProvider::class, SeoPanelServiceProvider::class];
+    }
+
+    protected function defineEnvironment($app): void
+    {
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
+        $app['config']->set('seo-panel.sources', [
+            ['model' => Post::class, 'title' => '{locale}_title', 'slug' => '{locale}_slug', 'where' => ['is_published' => true], 'url' => ['ar' => '/ar/blog/{slug}', 'en' => '/blog/{slug}']],
+            ['model' => Service::class, 'title' => 'title', 'slug' => 'slug', 'match' => 'exact', 'url' => '/{locale}/s/{slug}', 'label' => 'service'],
+        ]);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Schema::create('posts', function (Blueprint $t) {
+            $t->id();
+            $t->string('ar_title')->nullable();
+            $t->string('en_title')->nullable();
+            $t->string('ar_slug')->nullable();
+            $t->string('en_slug')->nullable();
+            $t->boolean('is_published')->default(true);
+        });
+        Schema::create('services', function (Blueprint $t) {
+            $t->uuid('id')->primary();
+            $t->json('title');
+            $t->json('slug');
+            $t->softDeletes();
+        });
+    }
+
+    public function test_php_and_js_share_the_same_normalization(): void
+    {
+        foreach (json_decode(file_get_contents(__DIR__.'/../fixtures/keyword-normalization.json')) as [$input, $key]) {
+            $this->assertSame($key, KeywordNormalizer::key($input));
+        }
+    }
+
+    public function test_keywords_are_saved_updated_cleared_and_deleted_with_the_model(): void
+    {
+        $post = Post::create(['ar_title' => 'x']);
+        $post->setFocusKeyword('ar', ' صيانة الغسالات بالكويت ');
+        $post->setFocusKeyword('ar', 'صيانة الثلاجات بالكويت');
+        $this->assertSame('صيانة الثلاجات بالكويت', $post->focusKeyword('ar'));
+        $this->assertSame(1, FocusKeyword::count());
+        $post->setFocusKeyword('ar', '');
+        $this->assertSame(0, FocusKeyword::count());
+        $post->setFocusKeyword('en', 'fridge repair');
+        $post->delete();
+        $this->assertSame(0, FocusKeyword::count());
+    }
+
+    public function test_soft_deleted_uuid_models_keep_keywords_until_force_deleted(): void
+    {
+        $service = Service::create(['id' => '0193f1aa-0000-7000-8000-000000000001', 'title' => '{}', 'slug' => '{}']);
+        $service->setFocusKeyword('ar', 'كلمة');
+        $service->delete();
+        $this->assertSame(1, FocusKeyword::count());
+        $service->forceDelete();
+        $this->assertSame(0, FocusKeyword::count());
+    }
+
+    public function test_conflicts_cover_keywords_translatable_json_and_titles(): void
+    {
+        $current = Post::create(['ar_title' => 'صيانة غسالات الكويت']);
+        $rival = Post::create(['ar_title' => 'منافس', 'ar_slug' => 'منافس']);
+        $rival->setFocusKeyword('ar', 'صيانه الغسالات في الكويت');
+        Post::create(['ar_title' => 'أسعار صيانة الغسالات بالكويت']);
+        Post::create(['ar_title' => 'صيانة غسالات الكويت', 'is_published' => false]);
+        Service::create(['id' => '0193f1aa-0000-7000-8000-000000000002', 'title' => json_encode(['ar' => 'صيانة غسالات بالكويت', 'en' => 'Washers']), 'slug' => json_encode(['ar' => 'غسالات', 'en' => 'washers'])]);
+
+        $found = ConflictFinder::find('ar', 'صيانة غسالات الكويت', $current->getMorphClass(), $current->id);
+
+        $this->assertSame(['keyword', 'service', 'title'], array_column($found, 'type'));
+        $this->assertSame('صيانة غسالات بالكويت', $found[1]['title']);
+        $this->assertStringContainsString('/ar/blog/'.rawurlencode('منافس'), $found[0]['url']);
+        $this->assertSame([], ConflictFinder::find('ar', ' '));
+        $this->assertSame([], ConflictFinder::find('xx', 'كلمة'));
+    }
+
+    public function test_livewire_component_renders_loads_and_saves(): void
+    {
+        $post = Post::create(['ar_title' => 'عنوان']);
+        $post->setFocusKeyword('ar', 'كلمة');
+
+        Livewire::test(Editor::class, ['post' => $post])
+            ->assertSee('seo-panel-ar', false)->assertSee('seo-panel-en', false)
+            ->assertSet('focusKeywords', ['ar' => 'كلمة'])
+            ->set('focusKeywords.en', 'dryer repair')->set('focusKeywords.ar', '')
+            ->call('save');
+
+        $this->assertSame('dryer repair', $post->focusKeyword('en'));
+        $this->assertNull($post->focusKeyword('ar'));
+    }
+
+    public function test_inlined_script_cannot_break_out_of_its_tag(): void
+    {
+        $this->assertStringNotContainsStringIgnoringCase('</script', \Ashraf\SeoPanel\SeoPanel::asset('dist/seo-panel.js'));
+    }
+}
+
+class Post extends Model
+{
+    use HasFocusKeywords;
+
+    public $timestamps = false;
+
+    protected $guarded = [];
+}
+
+class Service extends Model
+{
+    use HasFocusKeywords, SoftDeletes;
+
+    public $timestamps = false;
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $guarded = [];
+}
+
+class Editor extends Component
+{
+    use WithSeoPanel;
+
+    public Post $post;
+
+    public function mount(): void
+    {
+        $this->loadFocusKeywords($this->post);
+    }
+
+    public function save(): void
+    {
+        $this->saveFocusKeywords($this->post);
+    }
+
+    public function render(): string
+    {
+        return '<div><x-seo-panel locale="ar" /><x-seo-panel locale="en" /></div>';
+    }
+}
