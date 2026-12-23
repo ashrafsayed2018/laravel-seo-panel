@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3 - 2026-12-23
+
+- `<x-seo-score>` uses two colours: green from 90% upwards, red below. Change the limit with the new `score_good` setting. The editor panel keeps its three colours.
+
 ## 1.2.2 - 2026-12-23
 
 - `<x-seo-score>` scores pages without a focus keyword too, like the panel does (the keyword checks are skipped), and marks them with `!`. Before, they showed `–`.

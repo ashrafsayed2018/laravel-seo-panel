@@ -26,7 +26,7 @@
 
 {{-- The key changes with the content, so Livewire replaces the badge and it is scored again --}}
 <span wire:key="seo-score-{{ $locale }}-{{ $model->getKey() }}-{{ md5(json_encode($input)) }}"
-      x-data="ashrafSeoScore(@js($input))" class="seo-score" :class="'is-' + tone" data-seo-score="{{ $locale }}"
+      x-data="ashrafSeoScore(@js($input), {{ (int) config('seo-panel.score_good', 90) }})" class="seo-score" :class="'is-' + tone" data-seo-score="{{ $locale }}"
       @if($keyword === '') data-no-keyword @endif dir="ltr" title="{{ $hint }}">
     @if($language)<span class="seo-score__lang">{{ $language }}</span>@endif
     <span x-text="score === null ? '…' : score + '%'">…</span>

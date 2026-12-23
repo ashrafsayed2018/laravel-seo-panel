@@ -8,6 +8,9 @@ return [
     // Secondary keywords allowed per article and language. 0 hides the field.
     'max_secondary' => 4,
 
+    // <x-seo-score> in lists: green from this score upwards, red below it
+    'score_good' => 90,
+
     /*
      | Livewire properties the panel reads. {locale} becomes ar / en.
      | Arrays work too: 'title' => 'title.{locale}'. Single language: 'title' => 'title'.

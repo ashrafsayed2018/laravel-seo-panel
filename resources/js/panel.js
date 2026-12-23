@@ -143,13 +143,14 @@ const register = () => {
     }))
 
     // <x-seo-score>: the same score for a saved page, e.g. in a list of articles
-    window.Alpine.data('ashrafSeoScore', (input) => ({
+    // Two colours: green from `good` (config score_good) upwards, red below it
+    window.Alpine.data('ashrafSeoScore', (input, good = 90) => ({
         score: null,
         init() {
             this.score = analyze(input).score
         },
         get tone() {
-            return this.score === null ? 'none' : toneOf(this.score)
+            return this.score === null ? 'none' : this.score >= good ? 'good' : 'bad'
         },
     }))
 }
