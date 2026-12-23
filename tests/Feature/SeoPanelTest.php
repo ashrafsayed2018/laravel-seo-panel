@@ -167,8 +167,10 @@ class SeoPanelTest extends TestCase
 
         $html = Blade::render('<x-seo-score :model="$post" locale="ar" /><x-seo-score :model="$blank" locale="ar" />', compact('post', 'blank'));
 
-        $this->assertSame(1, substr_count($html, 'ashrafSeoScore('));
-        $this->assertStringContainsString('is-none', $html);
+        // Like the panel, a page without a keyword is still scored on the other checks
+        $this->assertSame(2, substr_count($html, 'ashrafSeoScore('));
+        $this->assertSame(1, substr_count($html, 'data-no-keyword'));
+        $this->assertStringContainsString('بدون كلمة', $html);
         $this->assertStringContainsString('AR', $html);
         // Everything analyze() needs, including the competing article
         $this->assertStringContainsString('صيانة-غسالات', $html);

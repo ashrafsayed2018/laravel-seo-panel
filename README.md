@@ -141,7 +141,7 @@ Show the same score next to each title, for example in the admin list:
 <x-seo-score :model="$article" locale="en" />
 ```
 
-The score is calculated in the browser by the same code as the panel, from the saved title, slug, meta description and content, so the list and the editor always agree. Pages without a focus keyword show `–`.
+The score is calculated in the browser by the same code as the panel, from the saved title, slug, meta description and content, so the list and the editor always agree. Pages without a focus keyword are scored on the other checks, like in the panel, and marked with `!`.
 
 Eager load the keywords to avoid one query per row: `Article::with('focusKeywords')`. The `fields` config names the model's attributes here, so it must match both your component properties and your columns, or pass `:fields` to the badge.
 

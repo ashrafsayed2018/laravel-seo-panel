@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 - 2026-12-23
+
+- `<x-seo-score>` scores pages without a focus keyword too, like the panel does (the keyword checks are skipped), and marks them with `!`. Before, they showed `–`.
+
 ## 1.2.1 - 2026-12-23
 
 - `<x-seo-score>` shows the score as a percentage, e.g. `72%`.
