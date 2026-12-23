@@ -13,18 +13,24 @@ class KeywordNormalizer
 {
     private const STOP_WORDS = ['في', 'من', 'علي', 'عن', 'الي', 'و', 'the', 'a', 'an', 'in', 'of', 'for', 'to', 'and'];
 
-    /** @return list<string> */
-    public static function tokens(?string $text): array
+    /** Every word with unified spelling. @return list<string> */
+    public static function words(?string $text): array
     {
-        $text = mb_strtolower((string) $text, 'UTF-8');
+        $text = mb_strtolower(mb_scrub((string) $text, 'UTF-8'), 'UTF-8');
         $text = preg_replace('/[\x{0610}-\x{061A}\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $text);
         $text = strtr($text, [
             'أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ى' => 'ي', 'ة' => 'ه', 'ؤ' => 'و', 'ئ' => 'ي',
             '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
         ]);
 
+        return preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /** words() without stop words and articles, to compare keywords. @return list<string> */
+    public static function tokens(?string $text): array
+    {
         $tokens = [];
-        foreach (preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) as $token) {
+        foreach (self::words($text) as $token) {
             if (in_array($token, self::STOP_WORDS, true)) {
                 continue;
             }

@@ -1,83 +1,203 @@
-import { findPhrase, tokens } from './normalize.js'
+import rules from '../checks.json' with { type: 'json' }
+import { findPhrase, tokens, words as wordsOf } from './normalize.js'
 
+const { limits } = rules
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00A0' }
 const decode = (text) => {
     if (typeof document !== 'undefined') {
         const el = document.createElement('textarea')
         el.innerHTML = text
         return el.value
     }
-    return text.replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&')
+    return text.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) =>
+        name ? (ENTITIES[name] ?? all) : String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dec))
+    )
 }
-const toText = (html) => decode(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' '))
+const stripCode = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+const toText = (html) => decode(stripCode(html).replace(/<[^>]+>/g, ' '))
 const attr = (tag, name) => decode(tag.match(new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i'))?.slice(2).find((v) => v !== undefined) ?? '')
 
 const isInternal = (href, host) => {
     if (!href || /^(#|tel:|mailto:|javascript:)/i.test(href)) return false
     if (!/^(https?:)?\/\//i.test(href)) return true
-    return new RegExp(`^(https?:)?//(www\\.)?${host.replace(/^www\./, '').replace(/\./g, '\\.')}(/|:|\\?|#|$)`, 'i').test(href)
+    return new RegExp(`^(https?:)?//(www\\.)?${escape(host.replace(/^www\./, ''))}(/|:|\\?|#|$)`, 'i').test(href)
 }
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+
+const spaces = (text) => text.split(/\s+/).filter(Boolean)
+const countWords = (text) => spaces(text).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
 
 const headingsOf = (html) => [...html.matchAll(/<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/gi)].map((m) => toText(m[1]))
 const includesAll = (list, words) => words.length > 0 && words.every((w) => list.includes(w))
 
+const HEADING = /<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi
+const BLOCK = /<\/?(?:p|div|li|ul|ol|dl|dt|dd|table|tr|td|th|blockquote|figure|figcaption|section|article|pre|hr|br)\b[^>]*>/gi
+
+/** Sentences outside headings. "1.5" and "د.ك" do not end one, the end of a paragraph does. */
+const sentencesOf = (html) =>
+    stripCode(html)
+        .replace(HEADING, '\u0001')
+        .replace(BLOCK, '\u0001')
+        .split('\u0001')
+        .flatMap((block) => spaces(decode(block.replace(/<[^>]+>/g, ' '))).join(' ').split(/[.!?؟]+(?= |$)/u))
+        .filter((sentence) => countWords(sentence) > 0)
+
+const currency = rules.currencies.map(escape).join('|')
+const PRICE = new RegExp(`\\d ?(?:${currency})(?!\\p{L})|(?:^|[^\\p{L}])(?:${currency}) ?\\d`, 'u')
+const hasPrice = (text) =>
+    PRICE.test(
+        spaces(text)
+            .join(' ')
+            .toLowerCase()
+            .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660)
+    )
+
+const isTransition = (sentence) => {
+    const text = ` ${wordsOf(sentence).join(' ')} `
+    return rules.transitions.some((t) => text.includes(` ${t} `) || text.includes(` و${t} `) || text.includes(` ف${t} `))
+}
+
+/** The phrase repeated most often inside sentences, not counting phrases with the keyword. */
+const mostRepeated = (sentences, kw) => {
+    const size = limits.repetition_words
+    const found = new Map()
+    sentences.forEach((sentence, s) => {
+        const list = wordsOf(sentence)
+        for (let i = 0; i <= list.length - size; i++) {
+            const text = list.slice(i, i + size).join(' ')
+            const seen = found.get(text)
+            if (!seen) found.set(text, { n: 1, s, i })
+            else if (seen.s !== s || i >= seen.i + size) Object.assign(seen, { n: seen.n + 1, s, i })
+        }
+    })
+    let best = { n: 0, text: '' }
+    for (const [text, { n }] of found) {
+        if (n >= limits.repetition.ok && n > best.n && !findPhrase(tokens(text), kw).count) best = { n, text }
+    }
+    return best
+}
+
+const between = (n, { good, ok }) => (n >= good[0] && n <= good[1] ? 1 : n >= ok[0] && n <= ok[1] ? 0.5 : 0)
+const atLeast = (n, { good, ok }) => (n >= good ? 1 : n >= ok ? 0.5 : 0)
+const atMost = (n, { good, ok }) => (n <= good ? 1 : n <= ok ? 0.5 : 0)
+const statusOf = (value) => (value === 1 ? 'good' : value > 0 ? 'ok' : 'bad')
+
 /**
- * @returns {{score: number, checks: {id: string, status: 'good'|'ok'|'bad', n: number|string}[]}}
+ * Keep in sync with src/Support/SeoScore.php. ScoringTest compares the two on random pages.
+ *
+ * checks: scored in this ruleset. tips: never change the score. readability: a separate score.
  */
-export const analyze = ({ keyword, title, slug, description, html, host, conflicts = [] }) => {
+export const analyze = ({ keyword, title, slug, description, html, host, conflicts = [] }, ruleset = 1) => {
     title = (title ?? '').trim()
     description = (description ?? '').trim()
     html = html ?? ''
+    host = host ?? ''
 
+    const weights = rules.rulesets[ruleset] ?? rules.rulesets[1]
     const kw = tokens(keyword)
     const text = toText(html)
-    const words = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
-    const body = tokens(text)
+    const words = countWords(text)
     const checks = []
+    const tips = []
     let score = 0
 
     // value: 1 = good, 0.5 = ok, 0 = bad
-    const add = (id, max, value, n = '') => {
-        score += max * value
-        checks.push({ id, status: value === 1 ? 'good' : value > 0 ? 'ok' : 'bad', n })
+    const add = (id, value, n = '', extra = {}) => {
+        const check = { id, status: statusOf(value), n, ...extra }
+        const weight = weights[rules.variants[id] ?? id]
+        if (weight === undefined) return tips.push(check)
+        score += weight * value
+        checks.push(check)
     }
     const has = (value) => findPhrase(tokens(value), kw).count > 0
-    const hasAllWords = (value) => includesAll(tokens(value), kw)
-    const phraseValue = (value) => (has(value) ? 1 : hasAllWords(value) ? 0.5 : 0)
+    const phraseValue = (value) => (has(value) ? 1 : includesAll(tokens(value), kw) ? 0.5 : 0)
+    const best = (values) => Math.max(0, ...values.map(phraseValue))
+    const alts = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => attr(m[0], 'alt').trim())
 
     if (kw.length) {
+        const body = tokens(text)
         const inTitle = findPhrase(tokens(title), kw)
         const count = findPhrase(body, kw).count
         const density = body.length ? (count * kw.length * 100) / body.length : 0
-        const headings = headingsOf(html)
 
-        add('kw_title', 15, phraseValue(title))
-        add('kw_title_start', 5, inTitle.first < 0 ? 0 : inTitle.first <= 2 ? 1 : 0.5)
-        add('kw_description', 10, phraseValue(description))
-        add('kw_slug', 10, phraseValue((slug ?? '').replace(/-/g, ' ')))
-        add('kw_intro', 10, phraseValue(text.trim().split(/\s+/).slice(0, 100).join(' ')))
-        add('kw_heading', 8, Math.max(0, ...headings.map(phraseValue)))
+        add('kw_title', phraseValue(title))
+        add('kw_title_start', inTitle.first < 0 ? 0 : inTitle.first <= 2 ? 1 : 0.5)
+        add('kw_description', phraseValue(description))
+        add('kw_slug', phraseValue((slug ?? '').replace(/-/g, ' ')))
+        add('kw_intro', phraseValue(spaces(text).slice(0, limits.intro_words).join(' ')))
+        add('kw_heading', best(headingsOf(html)))
         // Long phrases weigh more words, so allow at least 3 uses before calling it stuffing
         const stuffed = count > 3 && density > 4
-        add('kw_usage', 5, stuffed || !count ? 0 : count >= 2 ? 1 : 0.5, count)
-        if (stuffed) checks.at(-1).id = 'kw_stuffing'
+        add(stuffed ? 'kw_stuffing' : 'kw_usage', stuffed || !count ? 0 : count >= 2 ? 1 : 0.5, count)
         const strong = conflicts.some((c) => c.type !== 'title')
-        add('kw_unique', 5, strong ? 0 : conflicts.length ? 0.5 : 1, conflicts.length)
+        add('kw_unique', strong ? 0 : conflicts.length ? 0.5 : 1, conflicts.length)
     }
 
     const tl = [...title].length
-    add('title_length', 5, tl >= 50 && tl <= 65 ? 1 : tl >= 30 && tl <= 70 ? 0.5 : 0, tl)
+    add('title_length', between(tl, limits.title_length), tl)
     const dl = [...description].length
-    add('description_length', 7, dl >= 110 && dl <= 160 ? 1 : dl >= 70 && dl <= 180 ? 0.5 : 0, dl)
-    add('content_length', 8, words >= 600 ? 1 : words >= 300 ? 0.5 : 0, words)
+    add('description_length', between(dl, limits.description_length), dl)
+    add('content_length', atLeast(words, limits.content_length), words)
 
-    const links = [...html.matchAll(/<a\b[^>]*>/gi)].filter((m) => isInternal(attr(m[0], 'href'), host)).length
-    add('internal_links', 7, links >= 2 ? 1 : links ? 0.5 : 0, links)
+    const anchors = [...html.matchAll(/<a\b[^>]*>/gi)].map((m) => attr(m[0], 'href'))
+    const links = anchors.filter((href) => isInternal(href, host)).length
+    add('internal_links', atLeast(links, limits.internal_links), links)
 
-    const images = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => attr(m[0], 'alt').trim())
-    const missing = images.filter((alt) => !alt).length
-    add(images.length ? 'image_alt' : 'images', 5, !images.length ? 0 : missing ? 0.5 : 1, images.length ? missing : 0)
+    const missing = alts.filter((alt) => !alt).length
+    add(alts.length ? 'image_alt' : 'images', !alts.length ? 0 : missing ? 0.5 : 1, missing)
 
-    return { score: Math.round(score), checks }
+    // Below: checks added in ruleset 2, tips in ruleset 1
+    const levels = [...html.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]))
+    if (levels.includes(1)) add('heading_h1', 0)
+    else {
+        const skipped = levels.some((level, i) => level > (levels[i - 1] ?? 1) + 1)
+        const none = !words || (!levels.length && words >= limits.headings_needed_from)
+        add('heading_structure', none ? 0 : skipped ? 0.5 : 1)
+    }
+
+    const section = Math.max(...html.split(HEADING).map((part) => countWords(toText(part))))
+    add('section_length', words ? atMost(section, limits.section_length) : 0, section)
+
+    if (kw.length) add('kw_alt', best(alts))
+
+    const vague = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].filter(([, attributes, inner]) => {
+        const label = wordsOf(toText(inner)).join(' ')
+        return /\shref\s*=/i.test(attributes) && (label ? rules.generic_links.includes(label) : !/<img\b/i.test(inner))
+    }).length
+    add('link_text', !words ? 0 : vague ? (vague === 1 ? 0.5 : 0) : 1, vague)
+
+    const external = anchors.filter((href) => /^(https?:)?\/\//i.test(href) && !isInternal(href, host)).length
+    add('external_links', external ? 1 : 0.5, external)
+    add('price_info', hasPrice(text) ? 1 : 0.5)
+
+    const sentences = sentencesOf(html)
+    const repeated = mostRepeated(sentences, kw)
+    add('repetition', !words || repeated.n >= limits.repetition.bad ? 0 : repeated.n ? 0.5 : 1, repeated.n, { text: repeated.text })
+
+    return { score: Math.round(score), checks, tips, readability: readability(html, sentences, words) }
+}
+
+const readability = (html, sentences, words) => {
+    if (!sentences.length) return { score: null, checks: [] }
+
+    const percent = (n) => Math.round((n * 100) / sentences.length)
+    const long = percent(sentences.filter((s) => countWords(s) > limits.sentence_words).length)
+    const paragraph = Math.max(0, ...[...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => countWords(toText(m[1]))))
+    const linked = percent(sentences.filter(isTransition).length)
+
+    let score = 0
+    const checks = [
+        ['sentence_length', atMost(long, limits.sentence_length), long],
+        ['paragraph_length', atMost(paragraph, limits.paragraph_length), paragraph],
+        ['transition_words', atLeast(linked, limits.transition_words), linked],
+    ].map(([id, value, n]) => {
+        score += rules.readability[id] * value
+        return { id, status: statusOf(value), n }
+    })
+
+    // A few words say nothing about how a page reads
+    return { score: words >= limits.readability_from ? Math.round(score) : null, checks }
 }
 
 /**

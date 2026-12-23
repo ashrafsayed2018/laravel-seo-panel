@@ -3,6 +3,7 @@
 namespace Ashraf\SeoPanel\Concerns;
 
 use Ashraf\SeoPanel\Models\FocusKeyword;
+use Ashraf\SeoPanel\Models\SeoScoreRecord;
 use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\SeoScore;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -16,6 +17,7 @@ trait HasFocusKeywords
             // Soft-deleted models keep their keywords in case they are restored
             if (! method_exists($model, 'isForceDeleting') || $model->isForceDeleting()) {
                 $model->focusKeywords()->delete();
+                $model->seoScores()->delete();
             }
         });
     }
@@ -64,6 +66,30 @@ trait HasFocusKeywords
     public function seoScore(string $locale): int
     {
         return SeoScore::analyze(SeoScore::input($this, $locale))['score'];
+    }
+
+    public function seoScores(): MorphMany
+    {
+        return $this->morphMany(SeoScoreRecord::class, 'model');
+    }
+
+    /** Calculates and saves the score of every language. The Livewire trait calls this after a save. */
+    public function storeSeoScores(): void
+    {
+        foreach (config('seo-panel.locales', []) as $locale) {
+            $this->storeSeoScore($locale, SeoScore::analyze(SeoScore::input($this, $locale)), (int) config('seo-panel.ruleset', 1));
+        }
+    }
+
+    /** @param  array  $result  from SeoScore::analyze() */
+    public function storeSeoScore(string $locale, array $result, int $ruleset): void
+    {
+        $this->seoScores()->updateOrCreate(['locale' => $locale], [
+            'score' => $result['score'],
+            'readability' => $result['readability']['score'],
+            'ruleset' => $ruleset,
+            'issues' => array_column(array_filter($result['checks'], fn ($check) => $check['status'] !== 'good'), 'id'),
+        ]);
     }
 
     /**

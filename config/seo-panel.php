@@ -15,6 +15,14 @@ return [
     'score_required' => 90,
 
     /*
+     | 1: the 13 original checks. The newer checks are shown as tips and never change the score.
+     | 2: also scores headings, long sections, link texts, keyword in alt text and repeated phrases.
+     | Run "php artisan seo-panel:rescore --ruleset=2 --dry-run" before changing this: it lists the
+     | published pages that would fall below score_required.
+     */
+    'ruleset' => 1,
+
+    /*
      | Livewire properties the panel reads. {locale} becomes ar / en.
      | Arrays work too: 'title' => 'title.{locale}'. Single language: 'title' => 'title'.
      */

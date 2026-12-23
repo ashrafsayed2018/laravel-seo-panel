@@ -1,0 +1,33 @@
+{
+  "rulesets": {
+    "1": {"kw_title": 15, "kw_title_start": 5, "kw_description": 10, "kw_slug": 10, "kw_intro": 10, "kw_heading": 8, "kw_usage": 5, "kw_unique": 5, "title_length": 5, "description_length": 7, "content_length": 8, "internal_links": 7, "image_alt": 5},
+    "2": {"kw_title": 12, "kw_title_start": 4, "kw_description": 8, "kw_slug": 8, "kw_intro": 8, "kw_heading": 7, "kw_usage": 4, "kw_unique": 5, "title_length": 4, "description_length": 6, "content_length": 7, "internal_links": 6, "image_alt": 4, "heading_structure": 4, "section_length": 3, "kw_alt": 3, "link_text": 3, "repetition": 4}
+  },
+  "readability": {"sentence_length": 40, "paragraph_length": 35, "transition_words": 25},
+  "limits": {
+    "title_length": {"good": [50, 65], "ok": [30, 70]},
+    "description_length": {"good": [110, 160], "ok": [70, 180]},
+    "content_length": {"good": 600, "ok": 300},
+    "internal_links": {"good": 2, "ok": 1},
+    "intro_words": 100,
+    "headings_needed_from": 300,
+    "section_length": {"good": 300, "ok": 400},
+    "paragraph_length": {"good": 150, "ok": 200},
+    "sentence_words": 25,
+    "sentence_length": {"good": 25, "ok": 40},
+    "transition_words": {"good": 20, "ok": 10},
+    "repetition_words": 5,
+    "repetition": {"ok": 3, "bad": 4},
+    "readability_from": 50
+  },
+  "variants": {"kw_stuffing": "kw_usage", "images": "image_alt", "heading_h1": "heading_structure"},
+  "groups": {
+    "keyword": ["kw_title", "kw_title_start", "kw_description", "kw_slug", "kw_intro", "kw_heading", "kw_usage", "kw_unique", "kw_alt"],
+    "search": ["title_length", "description_length"],
+    "content": ["content_length", "heading_structure", "section_length", "repetition", "price_info"],
+    "links": ["internal_links", "external_links", "link_text", "image_alt"]
+  },
+  "generic_links": ["here", "click here", "click", "press here", "read more", "more", "learn more", "this link", "link", "this page", "see more", "هنا", "اضغط هنا", "انقر هنا", "من هنا", "اقرا المزيد", "المزيد", "للمزيد", "اعرف المزيد", "هذا الرابط", "الرابط", "رابط", "شاهد المزيد"],
+  "transitions": ["however", "therefore", "because", "also", "for example", "for instance", "in addition", "moreover", "furthermore", "first", "second", "finally", "then", "next", "after that", "before that", "as a result", "so", "but", "although", "while", "instead", "in short", "on the other hand", "meanwhile", "similarly", "especially", "if", "when", "لذلك", "لكن", "لانه", "لانها", "لان", "بسبب", "لهذا", "بالتالي", "ايضا", "كذلك", "كما", "بالاضافه الي", "علاوه علي ذلك", "علي سبيل المثال", "مثلا", "مثال ذلك", "اولا", "ثانيا", "ثالثا", "اخيرا", "ثم", "بعد ذلك", "قبل ذلك", "نتيجه لذلك", "في المقابل", "من ناحيه اخري", "رغم", "بالرغم", "بينما", "حيث", "اذا", "عندما", "حتي", "خصوصا", "خاصه", "باختصار", "في النهايه", "بدلا من", "عشان", "علشان", "بس", "بعدين"],
+  "currencies": ["kwd", "kd", "k.d", "sar", "sr", "usd", "aed", "qar", "bhd", "omr", "$", "€", "دينار", "دنانير", "د.ك", "فلس", "ريال", "ر.س", "درهم", "دولار"]
+}

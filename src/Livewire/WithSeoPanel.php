@@ -65,6 +65,8 @@ trait WithSeoPanel
                 $model->setSeoMeta($locale, is_array($meta) ? $meta : []);
             }
         }
+
+        $model->storeSeoScores();
     }
 
     /** When the fields are hidden, saved values must not be overwritten with empty ones. */
