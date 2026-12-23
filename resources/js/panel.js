@@ -31,7 +31,7 @@ const register = () => {
     if (window.__ashrafSeoPanel) return
     window.__ashrafSeoPanel = true
 
-    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, good = 90 }) => ({
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, good = 90, hasMeta }) => ({
         rtl,
         labels,
         device: 'mobile',
@@ -44,6 +44,8 @@ const register = () => {
         secondaryChecks: [],
         owners: {},
         draft: '',
+        meta: { title: '', canonical: '', noindex: false },
+        plainTitle: '',
         title: '',
         description: '',
         slug: '',
@@ -63,10 +65,17 @@ const register = () => {
             })
             if (this.secondary.length) this.findOwners()
 
+            if (hasMeta) {
+                const saved = read(wire, `seoMeta.${lang}`) || {}
+                this.meta = { title: saved.title ?? '', canonical: saved.canonical ?? '', noindex: !!saved.noindex }
+                this.$watch('meta', (value) => wire.$set(`seoMeta.${lang}`, { ...value }, false))
+            }
+
             window.Alpine.effect(() => {
                 const input = {
                     keyword: this.keyword,
-                    title: String(read(wire, fields.title)),
+                    // Google sees the SEO title when there is one
+                    title: this.meta.title.trim() || String(read(wire, fields.title)),
                     slug: String(read(wire, fields.slug)),
                     description: String(read(wire, fields.description)),
                     html: String(read(wire, fields.content)),
@@ -74,12 +83,14 @@ const register = () => {
                     host,
                 }
                 const secondary = [...this.secondary]
+                const plainTitle = String(read(wire, fields.title))
                 clearTimeout(timer)
                 timer = setTimeout(() => {
                     const result = analyze(input)
                     this.score = result.score
                     this.checks = result.checks.sort((a, b) => ORDER[a.status] - ORDER[b.status])
                     this.secondaryChecks = analyzeSecondary({ keywords: secondary, primary: input.keyword, html: input.html })
+                    this.plainTitle = plainTitle
                     this.title = input.title.trim()
                     this.description = input.description.trim()
                     this.slug = input.slug
@@ -121,6 +132,11 @@ const register = () => {
         },
         secondaryTone(check) {
             return check.status === 'good' && this.owners[check.keyword] ? 'ok' : check.status
+        },
+
+        get badCanonical() {
+            const url = this.meta.canonical.trim()
+            return url !== '' && !/^https?:\/\/[^\s<>"'\/]+(\/[^\s<>"']*)?$/i.test(url)
         },
 
         get tone() {

@@ -7,6 +7,7 @@ A Rank Math style SEO panel for your own Livewire article editor.
 - Live score out of 100 while typing, calculated in the browser
 - Google preview for mobile and desktop
 - Arabic-aware matching: أ/ا, ة/ه, ى/ي, tashkeel, Arabic numerals, "ال" and "بال"
+- Optional: SEO title, canonical and noindex per page, head tags, and 301 redirects when a slug changes
 - Warning when another page already targets the same keyword
 - Arabic and English interface
 
@@ -39,7 +40,7 @@ php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
 
-This creates one table, `seo_focus_keywords`. Your own tables are not changed.
+This creates the tables `seo_focus_keywords`, `seo_meta` and `seo_redirects`. Your own tables are not changed.
 
 ## Set up
 
@@ -122,7 +123,71 @@ $article->secondaryKeywords('en');
 
 Set `max_secondary` in `config/seo-panel.php` to change the limit, or to `0` to hide the field.
 
-## Upgrade from 1.0
+## Page settings, head tags and redirects (optional)
+
+These are off by default. Turn them on in this order.
+
+**1. Model**
+
+```php
+use Ashraf\SeoPanel\Concerns\HasFocusKeywords;
+use Ashraf\SeoPanel\Concerns\HasSeoMeta;
+
+class Article extends Model
+{
+    use HasFocusKeywords, HasSeoMeta;
+}
+```
+
+**2. Source**, in `config/seo-panel.php`. Add these to the model's entry:
+
+```php
+'description' => '{locale}_meta_description',
+'content' => '{locale}_content',   // used when the description is empty
+'image' => 'image',
+'type' => 'article',
+```
+
+**3. Head tags.** In your public layout, **delete** the existing title, description, robots, canonical, hreflang, Open Graph and Twitter tags. Printing them twice causes problems. Then add:
+
+```blade
+<head>
+    <x-seo-head :model="$seoModel ?? null" :title="$seoTitle ?? null" :description="$seoDescription ?? null" />
+</head>
+```
+
+From a full-page Livewire component:
+
+```php
+return view('livewire.article')->layoutData(['seoModel' => $this->article]);
+```
+
+Pages without a model can pass `title`, `description`, `canonical`, `noindex`, `image`, `type` and `alternates`:
+
+```blade
+<x-seo-head title="Contact us" :alternates="['ar' => url('/ar/contact'), 'en' => url('/contact')]" />
+```
+
+Anything you pass wins over the model, including the SEO title saved in the panel. For articles, pass only the model.
+
+**4. Switch on** what you need:
+
+```php
+'meta' => true,       // SEO title, canonical and noindex fields in the panel
+'redirects' => true,  // 301 when a slug changes
+```
+
+Turn on `meta` only after step 3, otherwise the fields are saved but have no effect.
+
+Good to know:
+
+- Redirects run only when a page is missing (404 or 410), so existing pages always win.
+- Slug changes are noticed when the model is saved. `Article::where(...)->update([...])` skips model events, so it creates no redirect.
+- Changing the slug of an unpublished article creates no redirect.
+- Leave noindex pages out of your sitemap: `$article->seoMetaFor('en')?->noindex`.
+- If the app already redirects old slugs itself, keep only one of the two systems.
+
+## Upgrade from an earlier 1.x version
 
 ```bash
 composer update ashraf/laravel-seo-panel
@@ -159,6 +224,15 @@ public function save()
     }
 
     // ... save
+}
+```
+
+If a list has its own publish button, check the saved article there too, or the rule can be skipped:
+
+```php
+if (! $article->is_published && $low = $article->lowSeoScores()) {
+    // $low = ['ar' => 72]: show a message and stop
+    return;
 }
 ```
 

@@ -32,7 +32,7 @@ return [
     ],
 
     /*
-     | Pages checked for duplicate keywords.
+     | Your content models. Used by the duplicate check, <x-seo-head /> and redirects.
      |
      | title / slug : database columns. {locale} is optional. JSON columns from
      |                spatie/laravel-translatable are read automatically.
@@ -41,6 +41,10 @@ return [
      |                'exact' only when the title is the keyword.
      | url          : one pattern, or one per language.
      | label        : 'title' or 'service' (texts in the language files).
+     |
+     | Only for <x-seo-head />:
+     | description, content, image : columns. content is used when description is empty.
+     | type         : Open Graph type, 'website' when missing.
      */
     'sources' => [
         // [
@@ -51,7 +55,28 @@ return [
         //     'match' => 'contains',
         //     'url' => ['ar' => '/ar/blog/{slug}', 'en' => '/blog/{slug}'],
         //     'label' => 'title',
+        //     'description' => '{locale}_meta_description',
+        //     'content' => '{locale}_content',
+        //     'image' => 'image',
+        //     'type' => 'article',
         // ],
+    ],
+
+    // Show SEO title, canonical and noindex in the panel. The model needs the HasSeoMeta trait,
+    // and the site must print them with <x-seo-head />, otherwise they have no effect.
+    'meta' => false,
+
+    // 301 old addresses after a slug changes. The model needs HasSeoMeta and a 'url' in its source.
+    'redirects' => false,
+
+    // <x-seo-head /> texts. Each can be one value or one per language: ['ar' => '...', 'en' => '...'].
+    'head' => [
+        'site_name' => null, // null = APP_NAME
+        'title_suffix' => '', // e.g. ' | My brand'. Not added to a custom SEO title.
+        'default_image' => null,
+        'image_disk' => 'public',
+        'og_locales' => ['ar' => 'ar_KW', 'en' => 'en_US'],
+        'x_default' => null, // language for other visitors. null = the first of 'locales'
     ],
 
 ];

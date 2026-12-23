@@ -10,6 +10,7 @@
         'path' => $path ?? config("seo-panel.preview_path.{$locale}", ''),
         'fields' => array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields')),
         'labels' => __('seo-panel::panel'),
+        'hasMeta' => (bool) config('seo-panel.meta'),
         'max' => (int) config('seo-panel.max_secondary', 4),
         'good' => (int) config('seo-panel.score_good', 90),
     ];
@@ -89,6 +90,24 @@
             <div class="seo-panel__desc" x-text="previewDescription"></div>
         </div>
     </div>
+
+    @if(config('seo-panel.meta'))
+        <details class="seo-panel__block seo-panel__more" x-init="$el.open = meta.noindex || meta.canonical !== '' || meta.title !== ''">
+            <summary>{{ __('seo-panel::panel.settings') }}</summary>
+            <label for="seo-panel-title-{{ $locale }}" class="seo-panel__label">{{ __('seo-panel::panel.seo_title') }}</label>
+            <input type="text" id="seo-panel-title-{{ $locale }}" class="seo-panel__input" x-model="meta.title" maxlength="255" dir="{{ $dir }}" autocomplete="off" :placeholder="plainTitle">
+            <p class="seo-panel__note">{{ __('seo-panel::panel.seo_title_note') }}</p>
+
+            <label for="seo-panel-canonical-{{ $locale }}" class="seo-panel__label">{{ __('seo-panel::panel.canonical') }}</label>
+            <input type="text" inputmode="url" id="seo-panel-canonical-{{ $locale }}" class="seo-panel__input" x-model="meta.canonical" maxlength="2048" dir="ltr" autocomplete="off"
+                   placeholder="https://" :aria-invalid="badCanonical.toString()">
+            <p class="seo-panel__note" x-show="!badCanonical">{{ __('seo-panel::panel.canonical_note') }}</p>
+            <p class="seo-panel__alert" x-show="badCanonical" role="alert" style="display: none">{{ __('seo-panel::panel.canonical_error') }}</p>
+
+            <label class="seo-panel__check"><input type="checkbox" id="seo-panel-noindex-{{ $locale }}" x-model="meta.noindex"> {{ __('seo-panel::panel.noindex') }}</label>
+            <p class="seo-panel__alert" x-show="meta.noindex" role="alert" style="display: none">{{ __('seo-panel::panel.noindex_warning') }}</p>
+        </details>
+    @endif
 
     <ul class="seo-panel__checks seo-panel__block">
         <template x-for="check in checks" :key="check.id">

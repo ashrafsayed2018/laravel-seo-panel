@@ -23,12 +23,13 @@ class ConflictFinder
         $found = [];
 
         foreach (config('seo-panel.sources', []) as $source) {
+            $page = new Source($source);
             /** @var Model $model */
             $model = new $source['model'];
             $type = $model->getMorphClass();
             $id = $model->getKeyName();
-            $title = str_replace('{locale}', $locale, $source['title']);
-            $slug = isset($source['slug']) ? str_replace('{locale}', $locale, $source['slug']) : null;
+            $title = $page->column('title', $locale);
+            $slug = $page->column('slug', $locale);
 
             $sameKeyword = FocusKeyword::query()
                 ->where(['model_type' => $type, 'locale' => $locale, 'keyword_key' => $key])
@@ -42,7 +43,7 @@ class ConflictFinder
                     continue;
                 }
 
-                $text = self::localized($row->{$title}, $locale);
+                $text = Source::localized($row->{$title}, $locale);
                 $match = match (true) {
                     $sameKeyword->has((string) $row->{$id}) => 'keyword',
                     KeywordNormalizer::key($text) === $key,
@@ -54,7 +55,7 @@ class ConflictFinder
                     $found[] = [
                         'type' => $match,
                         'title' => $text,
-                        'url' => self::url($source, $locale, $slug ? self::localized($row->{$slug}, $locale) : ''),
+                        'url' => $page->url($locale, $slug ? Source::localized($row->{$slug}, $locale) : ''),
                     ];
                 }
             }
@@ -92,12 +93,13 @@ class ConflictFinder
         $owners = [];
 
         foreach (config('seo-panel.sources', []) as $source) {
+            $page = new Source($source);
             /** @var Model $model */
             $model = new $source['model'];
             $type = $model->getMorphClass();
             $id = $model->getKeyName();
-            $title = str_replace('{locale}', $locale, $source['title']);
-            $slug = isset($source['slug']) ? str_replace('{locale}', $locale, $source['slug']) : null;
+            $title = $page->column('title', $locale);
+            $slug = $page->column('slug', $locale);
 
             $used = FocusKeyword::query()
                 ->where(['model_type' => $type, 'locale' => $locale])
@@ -117,8 +119,8 @@ class ConflictFinder
 
             foreach ($rows as $row) {
                 $owners[$used[$row->{$id}]] ??= [
-                    'title' => self::localized($row->{$title}, $locale),
-                    'url' => self::url($source, $locale, $slug ? self::localized($row->{$slug}, $locale) : ''),
+                    'title' => Source::localized($row->{$title}, $locale),
+                    'url' => $page->url($locale, $slug ? Source::localized($row->{$slug}, $locale) : ''),
                 ];
             }
         }
@@ -136,25 +138,5 @@ class ConflictFinder
         $key = md5(serialize([$model::class, $where, $columns]));
 
         return $cache[$key] ??= $model->newQuery()->where($where)->toBase()->get($columns);
-    }
-
-    /** Plain column, or the JSON written by spatie/laravel-translatable. */
-    private static function localized(mixed $value, string $locale): string
-    {
-        $value = (string) $value;
-
-        if (str_starts_with($value, '{') && is_array($json = json_decode($value, true))) {
-            return (string) ($json[$locale] ?? '');
-        }
-
-        return $value;
-    }
-
-    private static function url(array $source, string $locale, string $slug): ?string
-    {
-        $pattern = $source['url'] ?? null;
-        $pattern = is_array($pattern) ? ($pattern[$locale] ?? null) : $pattern;
-
-        return $pattern && $slug !== '' ? url(str_replace(['{locale}', '{slug}'], [$locale, rawurlencode($slug)], $pattern)) : null;
     }
 }

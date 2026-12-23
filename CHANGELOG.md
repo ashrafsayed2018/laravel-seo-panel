@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 - 2026-12-23
+
+All new features are off until you turn them on. See "Page settings, head tags and redirects" in the README.
+
+- Added SEO title, canonical and noindex fields per page and language (`meta`).
+- Added `<x-seo-head />`, which prints title, description, robots, canonical, hreflang and social tags.
+- Added 301 redirects when a slug changes (`redirects`).
+- Added `$model->seoScore($locale)` and `$model->lowSeoScores()` to check a saved page, for example before publishing it from a list.
+- The SEO title, when there is one, is also used by `<x-seo-score>`, `seoScore()` and `validateSeoScore()`.
+- Run `php artisan migrate` after updating.
+
 ## 1.3.0 - 2026-12-23
 
 - Added `validateSeoScore()` to stop a save until every language reaches `score_required` (90 by default). The score is calculated again on the server by the new `SeoScore` class, so it cannot be skipped from the browser. The message appears under the panel.

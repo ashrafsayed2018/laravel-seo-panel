@@ -2,6 +2,8 @@
 
 namespace Ashraf\SeoPanel\Support;
 
+use Illuminate\Database\Eloquent\Model;
+
 /**
  * The panel's score, calculated on the server so a rule like "90% to publish" cannot be skipped.
  *
@@ -10,6 +12,31 @@ namespace Ashraf\SeoPanel\Support;
  */
 class SeoScore
 {
+    /**
+     * What analyze() needs, read from a saved model.
+     *
+     * @param  array<string, string>  $fields  overrides for seo-panel.fields
+     */
+    public static function input(Model $model, string $locale, array $fields = []): array
+    {
+        $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields'));
+        $keyword = (string) ($model->relationLoaded('focusKeywords')
+            ? $model->getRelation('focusKeywords')->firstWhere('locale', $locale)?->keyword
+            : $model->focusKeyword($locale));
+        // Google sees the SEO title when there is one
+        $seoTitle = config('seo-panel.meta') && method_exists($model, 'seoMetaFor') ? (string) $model->seoMetaFor($locale)?->title : '';
+
+        return [
+            'keyword' => $keyword,
+            'title' => $seoTitle !== '' ? $seoTitle : (string) data_get($model, $fields['title']),
+            'slug' => (string) data_get($model, $fields['slug']),
+            'description' => (string) data_get($model, $fields['description']),
+            'html' => (string) data_get($model, $fields['content']),
+            'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
+            'conflicts' => $keyword !== '' ? ConflictFinder::find($locale, $keyword, $model->getMorphClass(), $model->getKey()) : [],
+        ];
+    }
+
     /**
      * @param  array{keyword?: ?string, title?: ?string, slug?: ?string, description?: ?string, html?: ?string, host?: ?string, conflicts?: array}  $input
      * @return array{score: int, checks: list<array{id: string, status: string, n: int|string}>}

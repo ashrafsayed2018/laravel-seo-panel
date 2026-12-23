@@ -17,6 +17,9 @@ trait WithSeoPanel
     /** @var array<string, list<string>> locale => keywords */
     public array $secondaryKeywords = [];
 
+    /** @var array<string, array{title: string, canonical: string, noindex: bool}> */
+    public array $seoMeta = [];
+
     #[Locked]
     public ?string $seoPanelType = null;
 
@@ -29,6 +32,7 @@ trait WithSeoPanel
         $locales = config('seo-panel.locales', []);
         $this->focusKeywords += array_fill_keys($locales, '');
         $this->secondaryKeywords += array_fill_keys($locales, []);
+        $this->seoMeta += array_fill_keys($locales, ['title' => '', 'canonical' => '', 'noindex' => false]);
     }
 
     /** Edit pages: call in mount(). */
@@ -38,6 +42,13 @@ trait WithSeoPanel
         $this->focusKeywords = $rows->pluck('keyword', 'locale')->all();
         $this->secondaryKeywords = $rows->mapWithKeys(fn ($row) => [$row->locale => $row->secondary ?? []])->all();
         $this->seoPanelType = $model->getMorphClass();
+        if ($this->editsSeoMeta($model)) {
+            $this->seoMeta = $model->seoMeta()->get()->mapWithKeys(fn ($row) => [$row->locale => [
+                'title' => (string) $row->title,
+                'canonical' => (string) $row->canonical,
+                'noindex' => $row->noindex,
+            ]])->all();
+        }
         $this->seoPanelId = $model->getKey();
     }
 
@@ -48,7 +59,18 @@ trait WithSeoPanel
             $keyword = $this->focusKeywords[$locale] ?? null;
             $secondary = $this->secondaryKeywords[$locale] ?? [];
             $model->setFocusKeyword($locale, is_string($keyword) ? $keyword : null, is_array($secondary) ? $secondary : []);
+
+            if ($this->editsSeoMeta($model)) {
+                $meta = $this->seoMeta[$locale] ?? [];
+                $model->setSeoMeta($locale, is_array($meta) ? $meta : []);
+            }
         }
+    }
+
+    /** When the fields are hidden, saved values must not be overwritten with empty ones. */
+    private function editsSeoMeta(Model $model): bool
+    {
+        return config('seo-panel.meta') && method_exists($model, 'setSeoMeta');
     }
 
     /** Called by the panel while the writer types. */
@@ -68,10 +90,12 @@ trait WithSeoPanel
     {
         $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), config('seo-panel.fields'));
         $keyword = (string) ($this->focusKeywords[$locale] ?? '');
+        // Like the panel: Google sees the SEO title when there is one
+        $seoTitle = config('seo-panel.meta') ? trim((string) ($this->seoMeta[$locale]['title'] ?? '')) : '';
 
         return SeoScore::analyze([
             'keyword' => $keyword,
-            'title' => (string) data_get($this, $fields['title']),
+            'title' => $seoTitle !== '' ? $seoTitle : (string) data_get($this, $fields['title']),
             'slug' => (string) data_get($this, $fields['slug']),
             'description' => (string) data_get($this, $fields['description']),
             'html' => (string) data_get($this, $fields['content']),

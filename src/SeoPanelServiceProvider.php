@@ -2,6 +2,8 @@
 
 namespace Ashraf\SeoPanel;
 
+use Ashraf\SeoPanel\Http\Middleware\RedirectOldAddresses;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +27,15 @@ class SeoPanelServiceProvider extends ServiceProvider
         Blade::component('seo-panel::components.panel', 'seo-panel');
         // <x-seo-score :model="$article" locale="ar" />
         Blade::component('seo-panel::components.score', 'seo-score');
+
+        // <x-seo-head :model="$article" />
+        Blade::component('seo-panel::components.head', 'seo-head');
+
+        // Does nothing unless seo-panel.redirects is true
+        $kernel = $this->app->make(Kernel::class);
+        if (method_exists($kernel, 'pushMiddleware')) {
+            $kernel->pushMiddleware(RedirectOldAddresses::class);
+        }
 
         if ($this->app->runningInConsole()) {
             $this->publishes([__DIR__.'/../config/seo-panel.php' => config_path('seo-panel.php')], 'seo-panel-config');

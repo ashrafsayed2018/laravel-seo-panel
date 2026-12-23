@@ -192,6 +192,9 @@ class SeoPanelTest extends TestCase
 
         $html = Blade::render('<x-seo-score :model="$post" locale="ar" /><x-seo-score :model="$blank" locale="ar" />', compact('post', 'blank'));
 
+        // Some Laravel versions write Arabic as \u0628 inside scripts, others as letters
+        $html = preg_replace_callback('/\\\\{1,2}u([0-9a-f]{4})/i', fn ($m) => mb_chr(hexdec($m[1])), $html);
+
         // Like the panel, a page without a keyword is still scored on the other checks
         $this->assertSame(2, substr_count($html, 'ashrafSeoScore('));
         $this->assertSame(1, substr_count($html, 'data-no-keyword'));

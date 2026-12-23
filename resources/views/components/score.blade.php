@@ -1,21 +1,10 @@
 @props(['model', 'locale' => config('seo-panel.locales.0'), 'fields' => []])
 
 @php
-    // Same checks as the panel, read from the saved model instead of the Livewire form
-    $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields'));
-    $keyword = (string) ($model->relationLoaded('focusKeywords')
-        ? $model->focusKeywords->firstWhere('locale', $locale)?->keyword
-        : $model->focusKeyword($locale));
-    // Without a keyword the panel still scores the other checks, so the list does too
-    $input = [
-        'keyword' => $keyword,
-        'title' => (string) data_get($model, $fields['title']),
-        'slug' => (string) data_get($model, $fields['slug']),
-        'description' => (string) data_get($model, $fields['description']),
-        'html' => (string) data_get($model, $fields['content']),
-        'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
-        'conflicts' => $keyword !== '' ? \Ashraf\SeoPanel\Support\ConflictFinder::find($locale, $keyword, $model->getMorphClass(), $model->getKey()) : [],
-    ];
+    // Same checks as the panel, read from the saved model instead of the Livewire form.
+    // Without a keyword the panel still scores the other checks, so the list does too.
+    $input = \Ashraf\SeoPanel\Support\SeoScore::input($model, $locale, $fields);
+    $keyword = $input['keyword'];
     $language = count(config('seo-panel.locales')) > 1 ? strtoupper($locale) : null;
     $hint = $keyword !== ''
         ? __('seo-panel::panel.score_label').': '.$keyword

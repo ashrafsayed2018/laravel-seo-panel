@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Concerns;
 
 use Ashraf\SeoPanel\Models\FocusKeyword;
 use Ashraf\SeoPanel\Support\KeywordNormalizer;
+use Ashraf\SeoPanel\Support\SeoScore;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /** Add to every model that has an SEO panel. */
@@ -57,5 +58,31 @@ trait HasFocusKeywords
         }
 
         $this->focusKeywords()->updateOrCreate(['locale' => $locale], $values);
+    }
+
+    /** The saved page's score, calculated on the server. */
+    public function seoScore(string $locale): int
+    {
+        return SeoScore::analyze(SeoScore::input($this, $locale))['score'];
+    }
+
+    /**
+     * Languages whose saved score is too low to publish. Empty when all are high enough.
+     *
+     * @param  list<string>|null  $locales  defaults to every language in the config
+     * @return array<string, int> locale => score
+     */
+    public function lowSeoScores(?int $min = null, ?array $locales = null): array
+    {
+        $min ??= (int) config('seo-panel.score_required', 90);
+        $scores = [];
+
+        foreach ($locales ?? config('seo-panel.locales', []) as $locale) {
+            if (($score = $this->seoScore($locale)) < $min) {
+                $scores[$locale] = $score;
+            }
+        }
+
+        return $scores;
     }
 }
