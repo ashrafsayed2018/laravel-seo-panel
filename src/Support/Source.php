@@ -2,6 +2,7 @@
 
 namespace Ashraf\SeoPanel\Support;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** One entry of seo-panel.sources: how to read titles, slugs and addresses of a model. */
@@ -23,6 +24,12 @@ class Source
     public function column(string $field, string $locale): ?string
     {
         return isset($this->config[$field]) ? str_replace('{locale}', $locale, $this->config[$field]) : null;
+    }
+
+    /** Public pages. */
+    public function query(): Builder
+    {
+        return $this->config['model']::query()->where($this->config['where'] ?? []);
     }
 
     /** @param  array<string, mixed>  $attributes  raw database values */

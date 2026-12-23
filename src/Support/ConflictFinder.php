@@ -27,36 +27,26 @@ class ConflictFinder
             /** @var Model $model */
             $model = new $source['model'];
             $type = $model->getMorphClass();
-            $id = $model->getKeyName();
-            $title = $page->column('title', $locale);
-            $slug = $page->column('slug', $locale);
 
             $sameKeyword = FocusKeyword::query()
                 ->where(['model_type' => $type, 'locale' => $locale, 'keyword_key' => $key])
                 ->pluck('model_id')
                 ->flip();
 
-            $rows = self::rows($model, $source['where'] ?? [], array_values(array_unique(array_filter([$id, $title, $slug]))));
-
-            foreach ($rows as $row) {
-                if ($type === $exceptType && (string) $row->{$id} === (string) $exceptId) {
+            foreach (self::rows($page, $locale) as $id => $row) {
+                if ($type === $exceptType && (string) $id === (string) $exceptId) {
                     continue;
                 }
 
-                $text = Source::localized($row->{$title}, $locale);
                 $match = match (true) {
-                    $sameKeyword->has((string) $row->{$id}) => 'keyword',
-                    KeywordNormalizer::key($text) === $key,
-                    ($source['match'] ?? 'contains') === 'contains' && KeywordNormalizer::contains($text, $key) => $source['label'] ?? 'title',
+                    $sameKeyword->has((string) $id) => 'keyword',
+                    KeywordNormalizer::key($row['title']) === $key,
+                    ($source['match'] ?? 'contains') === 'contains' && KeywordNormalizer::contains($row['title'], $key) => $source['label'] ?? 'title',
                     default => null,
                 };
 
                 if ($match) {
-                    $found[] = [
-                        'type' => $match,
-                        'title' => $text,
-                        'url' => $page->url($locale, $slug ? Source::localized($row->{$slug}, $locale) : ''),
-                    ];
+                    $found[] = ['type' => $match, 'title' => $row['title'], 'url' => $page->url($locale, $row['slug'])];
                 }
             }
         }
@@ -129,14 +119,27 @@ class ConflictFinder
     }
 
     /**
+     * Titles and slugs of a source's public pages.
+     *
      * A list of articles checks every row against the same tables, so each table is read
      * once per request. The cache is a scoped binding: cleared between requests and jobs.
+     *
+     * @return array<int|string, array{title: string, slug: string}> model id => row
      */
-    private static function rows(Model $model, array $where, array $columns): \Illuminate\Support\Collection
+    public static function rows(Source $source, string $locale): array
     {
         $cache = app('seo-panel.rows');
-        $key = md5(serialize([$model::class, $where, $columns]));
+        $key = md5(serialize([$source->config, $locale]));
 
-        return $cache[$key] ??= $model->newQuery()->where($where)->toBase()->get($columns);
+        return $cache[$key] ??= (function () use ($source, $locale) {
+            $id = (new $source->config['model'])->getKeyName();
+            $columns = array_filter([$id, $source->column('title', $locale), $source->column('slug', $locale)]);
+
+            return $source->query()->toBase()->get(array_values(array_unique($columns)))
+                ->mapWithKeys(fn ($row) => [$row->{$id} => [
+                    'title' => $source->value((array) $row, 'title', $locale),
+                    'slug' => $source->value((array) $row, 'slug', $locale),
+                ]])->all();
+        })();
     }
 }

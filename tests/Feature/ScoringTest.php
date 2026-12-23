@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Tests\Feature;
 
 use Ashraf\SeoPanel\Models\SeoScoreRecord;
 use Ashraf\SeoPanel\Support\Checks;
+use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\SeoScore;
 use Ashraf\SeoPanel\Tests\TestCase;
 
@@ -29,6 +30,15 @@ class ScoringTest extends TestCase
                 $this->assertIsArray($texts, "{$locale} {$id}");
                 $this->assertIsString(trans("seo-panel::panel.help.{$id}", [], $locale));
                 $this->assertStringNotContainsString('seo-panel::', trans("seo-panel::panel.help.{$id}", [], $locale), "{$locale} help {$id}");
+            }
+        }
+    }
+
+    public function test_word_lists_are_spelled_like_the_normalized_text(): void
+    {
+        foreach (['transitions', 'generic_links'] as $list) {
+            foreach (Checks::all()[$list] as $text) {
+                $this->assertSame(implode(' ', KeywordNormalizer::words($text)), $text);
             }
         }
     }

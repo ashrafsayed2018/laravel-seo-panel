@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 /** Structured data for <x-seo-schema />. Only facts found on the page or in the config are used. */
 class Schema
 {
-    private const FAQ = '/\bfaqs?\b|frequently asked|(?:ال)?اسئله (?:ال)?(?:شائعه|متكرره)/u';
+    // Written the way KeywordNormalizer::words() spells them
+    private const FAQ = '/\bfaqs?\b|frequently asked|(?:ال)?اسيله (?:ال)?(?:شايعه|متكرره)/u';
 
     private const HOW_TO = '/\bhow to\b|\bsteps\b|كيفيه|(?:^| )كيف |(?:^| )(?:ال)?خطوات(?: |$)|(?:^| )طريقه /u';
 
