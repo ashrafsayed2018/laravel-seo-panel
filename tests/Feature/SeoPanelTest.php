@@ -229,7 +229,7 @@ class SeoPanelTest extends TestCase
         foreach (['غسالات', 'ثلاجات', 'مكيفات'] as $keyword) {
             ConflictFinder::find('ar', $keyword);
         }
-        $reads = fn () => count(array_filter(DB::getQueryLog(), fn ($q) => preg_match('/from "(posts|services)"/', $q['query'])));
+        $reads = fn () => count(array_filter(DB::getQueryLog(), fn ($q) => preg_match('/from ["`](posts|services)["`]/', $q['query'])));
 
         $this->assertSame(2, $reads());
 

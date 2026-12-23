@@ -7,7 +7,11 @@ A Rank Math style SEO panel for your own Livewire article editor.
 - Live score out of 100 while typing, calculated in the browser
 - Google preview for mobile and desktop
 - Arabic-aware matching: أ/ا, ة/ه, ى/ي, tashkeel, Arabic numerals, "ال" and "بال"
-- Optional: SEO title, canonical and noindex per page, head tags, and 301 redirects when a slug changes
+- Sections with explanations; a click on a problem goes to its place in the form or in TinyMCE
+- Separate readability score, link suggestions and a social sharing preview
+- Optional: SEO title, canonical, noindex and nofollow per page, head tags, schema, and 301 redirects when a slug changes
+- Optional admin screens: dashboard, bulk editor, missing pages (404) and pages without internal links
+- Optional: AI suggestions and Google Search Console numbers
 - Warning when another page already targets the same keyword
 - Arabic and English interface
 
@@ -40,7 +44,7 @@ php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
 
-This creates the tables `seo_focus_keywords`, `seo_meta` and `seo_redirects`. Your own tables are not changed.
+This creates the tables `seo_focus_keywords`, `seo_meta`, `seo_redirects`, `seo_scores`, `seo_not_found` and `seo_search_stats`. Your own tables are not changed.
 
 ## Set up
 
@@ -184,8 +188,118 @@ Good to know:
 - Redirects run only when a page is missing (404 or 410), so existing pages always win.
 - Slug changes are noticed when the model is saved. `Article::where(...)->update([...])` skips model events, so it creates no redirect.
 - Changing the slug of an unpublished article creates no redirect.
-- Leave noindex pages out of your sitemap: `$article->seoMetaFor('en')?->noindex`.
-- If the app already redirects old slugs itself, keep only one of the two systems.
+- If the app already has its own redirects, leave `redirects` off and use the event below.
+
+## Your own redirects
+
+When the address of a public page changes, the package sends an event. Create the redirect in your own table, for example in `AppServiceProvider::boot()`:
+
+```php
+use Ashraf\SeoPanel\Events\SeoSlugChanged;
+
+Event::listen(function (SeoSlugChanged $event) {
+    Redirect::point($event->oldPath, $event->newPath, 'slug changed');
+});
+```
+
+Paths are decoded, e.g. `/ar/blog/تصليح-غسالات`. The event needs only `HasFocusKeywords` and an entry in `sources`.
+
+## Rulesets: scoring the new checks
+
+| Ruleset | Scored |
+|---|---|
+| `1` (default) | The 13 original checks. The newer ones are tips. |
+| `2` | Also subheading order, long sections, link texts, keyword in alt text and repeated phrases. |
+
+Links to other sites and prices are always tips. Readability has its own score in both.
+
+Before you switch, see which published pages would fall below `score_required`:
+
+```bash
+php artisan seo-panel:rescore --ruleset=2 --dry-run
+```
+
+Then set `'ruleset' => 2` and run `php artisan seo-panel:rescore`.
+
+## Admin screens (optional)
+
+The screens are Livewire components for your own admin pages. Everyone gets a 403 until you define who may use them:
+
+```php
+Gate::define('seo-panel', fn (User $user) => $user->hasRole('admin'));
+```
+
+```blade
+<livewire:seo-panel.dashboard />
+<livewire:seo-panel.bulk-editor />
+<livewire:seo-panel.not-found />
+<livewire:seo-panel.orphans />
+```
+
+- Run `php artisan seo-panel:rescore` once, and schedule it daily: `Schedule::command('seo-panel:rescore')->dailyAt('03:10')`. Pages saved with the panel are scored right away.
+- Add `'edit' => '/admin/articles/{id}/edit'` to a source to link the dashboard to your edit page. `content` is needed for the orphan report.
+- The bulk editor refuses a change that takes a published page below `score_required`. Turn that off with `bulk_enforces_score`.
+- The 404 log needs `'not_found' => ['enabled' => true, ...]`. Its "Redirect" button uses `redirects`, or sends `RedirectRequested` (`from`, `to`) to your listener.
+- The orphan report counts links inside contents only, not menus or lists.
+
+## Schema and sitemap (optional)
+
+```blade
+<x-seo-schema :model="$article" :types="['faq', 'howto', 'service']" />
+```
+
+- `faq`: subheadings below a "Frequently asked questions" or "الأسئلة الشائعة" heading, with the text under each.
+- `howto`: the first numbered list below a "How to", "Steps", "كيف", "خطوات" or "طريقة" heading.
+- `service` and `business`: use `business` in the config, and print nothing until it has a name.
+
+Keep the Article and Breadcrumb schema you already print. Valid schema does not promise a special result in Google, which shows few or no FAQ and HowTo results.
+
+In your sitemap:
+
+```blade
+@foreach($articles as $article)
+    @if(\Ashraf\SeoPanel\Support\Sitemap::includes($article, 'ar'))
+        <url><loc>...</loc><x-seo-sitemap-images :model="$article" locale="ar" /></url>
+    @endif
+@endforeach
+```
+
+Add `xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"` to `<urlset>`, and load the articles with `->with('seoMeta')`.
+
+## AI suggestions (optional)
+
+```dotenv
+SEO_PANEL_AI=true
+SEO_PANEL_AI_KEY=...
+```
+
+Uses the Claude API, which is paid per request. The title, description and first 6,000 characters of the article are sent to it. To use another service, bind your own `Ashraf\SeoPanel\Contracts\WritingAssistant`.
+
+## Search Console numbers (optional)
+
+1. In Google Cloud, enable the Search Console API, create a service account and download its JSON key.
+2. In Search Console, add the service account's e-mail address as a user of the property.
+3. Keep the file outside the public folder and out of Git, then set:
+
+```dotenv
+SEO_PANEL_GSC_SITE=sc-domain:example.com
+SEO_PANEL_GSC_CREDENTIALS=/home/me/keys/search-console.json
+```
+
+4. Run `php artisan seo-panel:search-console`, and schedule it daily.
+
+## TinyMCE and other editors
+
+TinyMCE by default rewrites links relative to the edit page, so `/ar/blog/x` can become `../../../blog/x`, another address on the public page. Set `convert_urls: false` in `tinymce.init()`.
+
+"Go to the problem" and "Add link" work with TinyMCE. For another editor, listen to the event and move the cursor yourself:
+
+```js
+document.addEventListener('seo-panel:locate', (event) => {
+    // event.detail: check, target, property, locale
+    event.preventDefault()
+})
+```
 
 ## Upgrade from an earlier 1.x version
 
@@ -194,7 +308,7 @@ composer update ashraf/laravel-seo-panel
 php artisan migrate
 ```
 
-No code changes are needed. If you published the package's views, publish them again to see the new field.
+No code changes are needed. If you published the package's views, publish them again.
 
 ## Score in a list of articles
 
@@ -274,4 +388,4 @@ npm install && npm test && npm run build   # after changing resources/js
 
 `src/Support/KeywordNormalizer.php` and `resources/js/normalize.js` must stay identical in behaviour. Both are tested against `tests/fixtures/keyword-normalization.json`.
 
-The same goes for `src/Support/SeoScore.php` and `analyze()` in `resources/js/analyze.js`, tested against `tests/fixtures/score-cases.json`. When you change a check, change both and update the expected scores.
+The same goes for `src/Support/SeoScore.php` and `analyze()` in `resources/js/analyze.js`. Weights, limits and word lists are shared in `resources/checks.json`; how a check is measured is written in both. `ScoringTest` compares the two on 300 random pages (needs Node.js).

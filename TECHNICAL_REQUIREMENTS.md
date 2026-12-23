@@ -14,9 +14,9 @@ Add a Rank Math style SEO panel to the Livewire article editors of any Laravel a
 
 **In scope:** focus keyword, secondary keywords, live score, Google preview, Arabic-aware matching, duplicate keyword warning.
 
-**Optional, off by default:** SEO title, canonical and noindex per page, head tags, and redirects after a slug change.
+**Optional, off by default:** page settings (SEO title, canonical, noindex, nofollow, social sharing), head tags, schema, redirects after a slug change, 404 log, admin screens, AI suggestions and Search Console numbers.
 
-**Out of scope:** sitemaps, schema markup, rank tracking, AI writing, WordPress, and forms that do not use Livewire.
+**Out of scope:** building a sitemap, writing whole articles with AI, daily rank tracking, WordPress, and forms that do not use Livewire.
 
 ## 2. System requirements
 
@@ -39,11 +39,12 @@ If the app sends a Content Security Policy, it must allow inline scripts and sty
 |---|---|
 | Laravel 12 + Livewire 3.7, PHP 8.3, SQLite | Tested, including in Chromium |
 | Laravel 12 + Livewire 4.4, PHP 8.3, SQLite | Tested, including in Chromium |
-| Laravel 12 + Livewire 4.4, PHP 8.3, MariaDB 10.11 | Tested in Chromium |
+| Laravel 12 + Livewire 3.7, PHP 8.3, MariaDB | Tested, including in Chromium |
 | Laravel 11 and 13 | Allowed by `composer.json`, not tested |
 | MySQL | Not tested |
 | Firefox and Safari | Not tested |
 | Installation with `composer require` | Not tested |
+| AI suggestions and Search Console | Tested with fake responses only, not with a real account |
 
 ## 3. What the host app must provide
 
@@ -51,7 +52,8 @@ If the app sends a Content Security Policy, it must allow inline scripts and sty
 2. Livewire create and edit components using the `WithSeoPanel` trait.
 3. Livewire properties for the title, slug, meta description and content.
 4. A text editor that updates its Livewire property while the writer types, for example with `@entangle`.
-5. Authorization on the create and edit pages. The package adds no routes and no access rules of its own. It adds one global middleware, which does nothing unless redirects are on and a page is missing.
+5. Authorization on the create and edit pages. The package adds no routes and no access rules of its own. It adds one global middleware, which does nothing unless a page is missing and `redirects` or `not_found` is on.
+6. For the admin screens: routes of its own and a `seo-panel` gate. Without the gate every screen answers 403.
 
 ## 4. Functional requirements
 
@@ -97,6 +99,8 @@ If the app sends a Content Security Policy, it must allow inline scripts and sty
 | Internal links | 7 | 2 or more | 1 |
 | Images and alt text | 5 | All images have alt text | Some alt text is missing |
 | **Total** | **100** | | |
+
+These are the points of ruleset 1, the default. Ruleset 2 also scores subheading order, long sections, keyword in alt text, link texts and repeated phrases. `resources/checks.json` holds the points and limits of both.
 
 Keyword use gets 0 points as over-repetition when the phrase appears more than 3 times **and** its words make up more than 4% of the content.
 
@@ -150,9 +154,41 @@ Word order matters. Singular and plural forms, and synonyms, are treated as diff
 - **FR-35** Redirect only `GET` and `HEAD` requests that end in 404 or 410. Keep the query string.
 - **FR-36** Create no redirect chains or loops. A page that takes over an old address wins, and deleting a page removes the redirects to it.
 
+### 4.7 Newer checks and panel controls
+
+- **FR-37** In ruleset 1 the newer checks are tips and never change the score. Changing the ruleset is the app's decision.
+- **FR-38** `seo-panel:rescore --ruleset=2` lists published pages that would fall below `score_required`, and saves nothing.
+- **FR-39** JavaScript and PHP give the same result for the same page in both rulesets.
+- **FR-40** Readability has its own score. It is empty below 50 words.
+
+| Newer check | Good | Could improve |
+|---|---|---|
+| Subheadings | In order, no H1 in the content | A level is skipped |
+| Longest section | Up to 300 words | Up to 400 |
+| Keyword in alt text | Full phrase | All words, not together |
+| Link texts | None vague or empty | One |
+| Repeated 5-word phrase | Fewer than 3 times | 3 times |
+| Link to another site, price | Found (always a tip) | Not found |
+| Sentences over 25 words | Up to 25% | Up to 40% |
+| Longest paragraph | Up to 150 words | Up to 200 |
+| Sentences with linking words | 20% or more | 10% or more |
+
+- **FR-41** A click on a problem selects the place in TinyMCE or focuses the field. Other editors can handle the `seo-panel:locate` event.
+- **FR-42** Link suggestions leave out the page itself, linked pages, unpublished pages, headings and text that is already a link.
+- **FR-43** AI suggestions never change the form by themselves, are limited per user and minute, and send nothing while `ai.enabled` is off.
+
+### 4.8 Site and admin tools
+
+- **FR-44** Send `SeoSlugChanged` once per language when the slug of a public page changes, also when `redirects` is off.
+- **FR-45** `<x-seo-schema>` uses only text found on the page or in the config.
+- **FR-46** The 404 log stores the path without its query, counts repeated visits, and keeps at most `not_found.max` rows.
+- **FR-47** Every request of an admin screen checks the `seo-panel` gate.
+- **FR-48** The bulk editor saves one page at a time, and undoes a change that takes a published page below `score_required`.
+- **FR-49** A failed Search Console run keeps the earlier numbers.
+
 ## 5. Data model
 
-The package creates three tables and does not change the app's tables.
+The package creates six tables and does not change the app's tables.
 
 ### `seo_focus_keywords`
 
@@ -173,13 +209,25 @@ Indexes:
 
 ### `seo_meta`
 
-`model_type`, `model_id`, `locale`, `title` (255), `canonical` (text), `noindex` (boolean) and timestamps. Unique on model and `locale`. A row exists only when something is set.
+`model_type`, `model_id`, `locale`, `title` (255), `canonical` (text), `noindex`, `nofollow` (boolean), `og_title` (255), `og_description`, `og_image` (text) and timestamps. Unique on model and `locale`. A row exists only when something is set.
 
 ### `seo_redirects`
 
 `from_path`, `to_path` and their SHA-256 hashes `from_hash` (unique) and `to_hash` (index), and timestamps. Lookups use the hashes, because some database collations treat similar Arabic letters as equal.
 
-There are no foreign keys, because the first two tables are polymorphic. Deleting rows with a direct database query skips the cleanup in FR-4.
+### `seo_scores`
+
+`model_type`, `model_id`, `locale`, `score`, `readability`, `ruleset`, `issues` (json) and timestamps. Unique on model and `locale`. The dashboard ignores rows of another ruleset.
+
+### `seo_not_found`
+
+`path_hash` (unique), `path`, `hits`, `referer` (without its query) and `last_seen_at`.
+
+### `seo_search_stats`
+
+`path_hash` (unique), `path`, `clicks`, `impressions`, `position`, `queries` (json) and timestamps. Replaced by every import.
+
+There are no foreign keys, because some tables are polymorphic. Deleting rows with a direct database query skips the cleanup in FR-4.
 
 ## 6. Public API
 
@@ -195,14 +243,21 @@ There are no foreign keys, because the first two tables are polymorphic. Deletin
 | `$model->setFocusKeyword($locale, $keyword, $secondary)` | Save or clear keywords. Leave out `$secondary` to keep the saved list |
 | `HasSeoMeta` | Trait for page settings and redirects |
 | `$model->seoMetaFor($locale)` | Read the saved page settings |
-| `$model->setSeoMeta($locale, $values)` | Save `title`, `canonical` and `noindex` |
+| `$model->setSeoMeta($locale, $values)` | Save the page settings. Keys you leave out are emptied |
 | `<x-seo-head :model="$article" />` | Head tags for the public layout |
+| `<x-seo-schema :model="$article" :types="['faq']" />` | Structured data |
+| `<x-seo-sitemap-images>`, `Sitemap::includes()`, `Sitemap::images()` | Parts for the app's sitemap |
+| `$model->storeSeoScores()` | Calculate and store the scores |
+| `<livewire:seo-panel.dashboard />`, `bulk-editor`, `not-found`, `orphans` | Admin screens |
+| `SeoSlugChanged`, `RedirectRequested` | Events for the app's own redirects |
+| `seo-panel:rescore`, `seo-panel:search-console` | Commands |
+| `Contracts\WritingAssistant`, `Contracts\SearchConsole` | Bind your own class to use another service |
 | `WithSeoPanel` | Trait for the Livewire component |
 | `loadFocusKeywords($model)` | Call in `mount()` on the edit page |
 | `saveFocusKeywords($model)` | Call after the model is saved |
 | `<x-seo-panel locale="ar" />` | The panel. Optional: `:fields`, `path` |
 
-`WithSeoPanel` adds the public properties `focusKeywords`, `secondaryKeywords`, `seoMeta`, `seoPanelType` and `seoPanelId`, and the methods `keywordConflicts`, `secondaryConflicts` and `mountWithSeoPanel`. The host component must not use these names for anything else.
+`WithSeoPanel` adds the public properties `focusKeywords`, `secondaryKeywords`, `seoMeta`, `seoPanelType` and `seoPanelId`, and the methods `keywordConflicts`, `secondaryConflicts`, `linkSuggestions`, `suggestWithAi`, `seoScore`, `validateSeoScore` and `mountWithSeoPanel`. The host component must not use these names for anything else.
 
 ## 7. Configuration
 
@@ -217,10 +272,13 @@ File: `config/seo-panel.php`
 | `sources` | Content models for the duplicate check, head tags and redirects |
 | `score_good`, `score_required` | Green limit, and the minimum for `validateSeoScore()`. Both 90 by default |
 | `meta` | Show the page settings. Default `false` |
+| `ruleset` | `1` (default) or `2` |
+| `bulk_enforces_score` | Protect published pages in the bulk editor. Default `true` |
+| `not_found`, `business`, `ai`, `search_console` | Settings of the optional tools |
 | `redirects` | Redirect after slug changes. Default `false` |
 | `head` | Site name, title suffix, default image and language settings |
 
-Each source supports `model`, `title`, `slug`, `where`, `match` (`contains` or `exact`), `url`, `label`, `description`, `content`, `image` and `type`. JSON columns from `spatie/laravel-translatable` are read automatically.
+Each source supports `model`, `title`, `slug`, `where`, `match` (`contains` or `exact`), `url`, `label`, `description`, `content`, `image`, `type`, `schema` and `edit`. JSON columns from `spatie/laravel-translatable` are read automatically.
 
 Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
@@ -228,13 +286,14 @@ Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
 **Performance**
 - Scoring runs in the browser and sends no request.
-- The CSS and JavaScript total about 11.5 KB before compression and are included once per page.
+- The CSS and JavaScript total about 30 KB before compression and are included once per page.
 - Each duplicate search reads the key, title and slug of every row that matches the source's conditions. This suits sites with hundreds or a few thousand pages. Larger sites need an indexed search.
 
 **Security**
 - `seoPanelType` and `seoPanelId` are locked, so the browser cannot change them.
 - Titles and keywords are shown as text, not HTML.
-- `keywordConflicts` and `secondaryConflicts` return the titles and URLs of matching pages to anyone who can open the editor. Use `where` to leave out private content.
+- The AI key and the Google key file stay on the server and are never sent to the browser.
+- `keywordConflicts`, `secondaryConflicts` and `linkSuggestions` return the titles and URLs of matching pages to anyone who can open the editor. Use `where` to leave out private content.
 
 **Accessibility**
 - The keyword field has a label, and every control works with the keyboard.
@@ -249,16 +308,19 @@ Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
 ```text
 config/seo-panel.php                 Settings
-database/migrations/                 The three package tables
+database/migrations/                 The package tables
 dist/seo-panel.js                    Compiled script used by the panel
 resources/css/seo-panel.css          Styles
-resources/js/                        Script source: normalize, analyze, panel
+resources/js/                        Script source: normalize, analyze, ui, editor, panel
+resources/checks.json                Points, limits and word lists for PHP and JavaScript
 resources/lang/{ar,en}/panel.php     Texts
 resources/views/components/          Panel markup
 src/Concerns/HasFocusKeywords.php    Model trait
 src/Concerns/HasSeoMeta.php          Page settings and redirects trait
-src/Http/Middleware/                 Redirects for missing pages
-src/Livewire/WithSeoPanel.php        Livewire trait
+src/Http/Middleware/                 Redirects and log for missing pages
+src/Livewire/                        Livewire trait and the admin screens
+src/Console/, src/Events/            Commands and events
+src/Contracts/, src/Services/        AI and Search Console
 src/Models/                          Keyword, page settings and redirect records
 src/Support/ConflictFinder.php       Duplicate search
 src/Support/HeadTags.php             Values for the head tags
@@ -291,6 +353,8 @@ The package is ready to use in an app when:
 
 - Bulk updates with the query builder skip model events, so they create no redirects.
 - The package does not build a sitemap, so the app must leave out noindex pages itself.
+- Stored scores change only when a page is saved with the panel or bulk editor, or by `seo-panel:rescore`. Schedule it daily.
+- Link suggestions and the orphan report read titles and contents of all public pages. This suits up to a few thousand pages.
 - Analysis reads the content field only. Text added by page templates or other fields is not counted.
 - The length and repetition limits are writing guidelines, not Google rules.
 - Existing articles have no focus keyword until someone adds one. Until then, they are matched by title only.

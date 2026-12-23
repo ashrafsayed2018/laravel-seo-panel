@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.5.0 - unreleased
+
+Existing scores do not change: the new checks are tips until you choose `'ruleset' => 2`. Run `php artisan migrate` after updating. If you published the package's views, publish them again.
+
+Panel
+- Checks are grouped in sections, each with a "?" that explains why it matters. Clicking a problem goes to its field or its place in TinyMCE.
+- Ten new checks: order of subheadings, long sections, paragraphs and sentences, linking words, vague link texts, links to other sites, keyword in alt text, price, and repeated phrases.
+- Separate readability score.
+- "Find pages to link to" suggests pages whose keyword or title is in the text, and adds the link.
+- With `meta`: nofollow, and title, description and image for social sharing with a preview.
+- Optional AI suggestions for the title and description (`ai`, off by default). Nothing changes until the writer picks one.
+
+Site
+- `SeoSlugChanged` event when the address of a public page changes, for apps with their own redirects.
+- `<x-seo-schema>`: FAQ, HowTo, Service and LocalBusiness.
+- `Sitemap::includes()`, `Sitemap::images()` and `<x-seo-sitemap-images>` for your own sitemap.
+- 404 log (`not_found`, off by default).
+
+Admin screens, closed until you define the `seo-panel` gate
+- `seo-panel.dashboard`, `seo-panel.bulk-editor`, `seo-panel.not-found` and `seo-panel.orphans`.
+
+Commands
+- `seo-panel:rescore` stores every page's score. `--ruleset=2` shows which published pages would fall below `score_required`, without saving.
+- `seo-panel:search-console` saves clicks, impressions and positions for the dashboard.
+
+Fixed
+- The duplicate check could use old titles after a page was saved in the same request.
+- `head.default_image` and images that start with `/` got a wrong `/storage/` address.
+
 ## 1.4.0 - 2026-12-23
 
 All new features are off until you turn them on. See "Page settings, head tags and redirects" in the README.
