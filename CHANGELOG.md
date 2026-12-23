@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-23
+
+- Added `<x-seo-score :model="$article" locale="ar" />`: the editor's score next to each title in a list, calculated by the same code. Pages without a focus keyword show `–`.
+- The duplicate check reads each source table once per request or queue job, so a list of many articles stays fast.
+- No migration needed.
+
 ## 1.1.0 - 2026-12-23
 
 - Added up to 4 secondary keywords per article and language, with their own checks and a warning when another page already owns the keyword. They do not change the score.

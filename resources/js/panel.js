@@ -3,6 +3,8 @@ import { tokens } from './normalize.js'
 
 const ORDER = { bad: 0, ok: 1, good: 2 }
 
+const toneOf = (score) => (score >= 80 ? 'good' : score >= 50 ? 'ok' : 'bad')
+
 let context
 const textWidth = (text) => {
     context ??= document.createElement('canvas').getContext('2d')
@@ -121,7 +123,7 @@ const register = () => {
         },
 
         get tone() {
-            return this.score >= 80 ? 'good' : this.score >= 50 ? 'ok' : 'bad'
+            return toneOf(this.score)
         },
         message(check) {
             return (this.labels.checks[check.id]?.[check.status] ?? check.id).replace(':n', check.n)
@@ -137,6 +139,17 @@ const register = () => {
         },
         get previewUrl() {
             return [host, ...path.split('/'), this.slug].filter(Boolean).join(' › ')
+        },
+    }))
+
+    // <x-seo-score>: the same score for a saved page, e.g. in a list of articles
+    window.Alpine.data('ashrafSeoScore', (input) => ({
+        score: null,
+        init() {
+            this.score = analyze(input).score
+        },
+        get tone() {
+            return this.score === null ? 'none' : toneOf(this.score)
         },
     }))
 }

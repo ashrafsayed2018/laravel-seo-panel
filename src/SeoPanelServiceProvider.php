@@ -10,6 +10,9 @@ class SeoPanelServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/seo-panel.php', 'seo-panel');
+
+        // Rows read by ConflictFinder, kept for one request or queue job
+        $this->app->scoped('seo-panel.rows', fn () => new \ArrayObject);
     }
 
     public function boot(): void
@@ -20,6 +23,8 @@ class SeoPanelServiceProvider extends ServiceProvider
 
         // <x-seo-panel locale="ar" />
         Blade::component('seo-panel::components.panel', 'seo-panel');
+        // <x-seo-score :model="$article" locale="ar" />
+        Blade::component('seo-panel::components.score', 'seo-score');
 
         if ($this->app->runningInConsole()) {
             $this->publishes([__DIR__.'/../config/seo-panel.php' => config_path('seo-panel.php')], 'seo-panel-config');

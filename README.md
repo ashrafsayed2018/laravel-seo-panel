@@ -131,6 +131,20 @@ php artisan migrate
 
 No code changes are needed. If you published the package's views, publish them again to see the new field.
 
+## Score in a list of articles
+
+Show the same score next to each title, for example in the admin list:
+
+```blade
+{{ $article->title }}
+<x-seo-score :model="$article" locale="ar" />
+<x-seo-score :model="$article" locale="en" />
+```
+
+The score is calculated in the browser by the same code as the panel, from the saved title, slug, meta description and content, so the list and the editor always agree. Pages without a focus keyword show `–`.
+
+Eager load the keywords to avoid one query per row: `Article::with('focusKeywords')`. The `fields` config names the model's attributes here, so it must match both your component properties and your columns, or pass `:fields` to the badge.
+
 ## Different field names
 
 The panel reads your Livewire properties. The defaults are `ar_title`, `ar_slug`, `ar_meta_description` and `ar_content` (and `en_...`). Change them in `fields`:

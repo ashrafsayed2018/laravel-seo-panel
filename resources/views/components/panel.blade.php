@@ -15,11 +15,7 @@
 @endphp
 
 <section wire:ignore x-data="ashrafSeoPanel(@js($options))" id="seo-panel-{{ $locale }}" class="seo-panel">
-    {{-- Inlined so no app needs a build step or published assets --}}
-    @once
-        <style>{!! \Ashraf\SeoPanel\SeoPanel::asset('resources/css/seo-panel.css') !!}</style>
-        <script>{!! \Ashraf\SeoPanel\SeoPanel::asset('dist/seo-panel.js') !!}</script>
-    @endonce
+    @include('seo-panel::partials.assets')
 
     <div class="seo-panel__row">
         <h4 class="seo-panel__title">

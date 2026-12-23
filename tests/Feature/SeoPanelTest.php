@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\Livewire;
@@ -154,6 +156,57 @@ class SeoPanelTest extends TestCase
     public function test_inlined_script_cannot_break_out_of_its_tag(): void
     {
         $this->assertStringNotContainsStringIgnoringCase('</script', \Ashraf\SeoPanel\SeoPanel::asset('dist/seo-panel.js'));
+    }
+
+    public function test_score_badge_sends_the_saved_page_and_its_conflicts_to_the_browser(): void
+    {
+        $post = Post::create(['ar_title' => 'صيانة غسالات الكويت', 'ar_slug' => 'صيانة-غسالات']);
+        $post->setFocusKeyword('ar', 'صيانة غسالات');
+        Post::create(['ar_title' => 'أسعار صيانة غسالات']);
+        $blank = Post::create(['ar_title' => 'بدون كلمة']);
+
+        $html = Blade::render('<x-seo-score :model="$post" locale="ar" /><x-seo-score :model="$blank" locale="ar" />', compact('post', 'blank'));
+
+        $this->assertSame(1, substr_count($html, 'ashrafSeoScore('));
+        $this->assertStringContainsString('is-none', $html);
+        $this->assertStringContainsString('AR', $html);
+        // Everything analyze() needs, including the competing article
+        $this->assertStringContainsString('صيانة-غسالات', $html);
+        $this->assertStringContainsString('أسعار صيانة غسالات', $html);
+        // Assets are shared with the panel and output once
+        $page = Blade::render('<x-seo-score :model="$post" locale="ar" /><x-seo-score :model="$blank" locale="ar" /><x-seo-panel locale="ar" />', compact('post', 'blank'));
+        $this->assertSame(1, substr_count($page, '<script>'));
+    }
+
+    public function test_score_badge_uses_eager_loaded_keywords(): void
+    {
+        $post = Post::create(['ar_title' => 'x']);
+        $post->setFocusKeyword('ar', 'غسالات');
+        $post = Post::with('focusKeywords')->find($post->id);
+
+        DB::enableQueryLog();
+        Blade::render('<x-seo-score :model="$post" locale="ar" />', compact('post'));
+
+        $this->assertEmpty(array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], 'seo_focus_keywords') && str_contains($q['query'], '"model_id" = ?')));
+    }
+
+    public function test_conflict_rows_are_read_once_per_request(): void
+    {
+        Post::create(['ar_title' => 'صيانة غسالات']);
+        Service::create(['id' => '0193f1aa-0000-7000-8000-000000000009', 'title' => json_encode(['ar' => 'خدمة']), 'slug' => json_encode(['ar' => 'خدمة'])]);
+
+        DB::enableQueryLog();
+        foreach (['غسالات', 'ثلاجات', 'مكيفات'] as $keyword) {
+            ConflictFinder::find('ar', $keyword);
+        }
+        $reads = fn () => count(array_filter(DB::getQueryLog(), fn ($q) => preg_match('/from "(posts|services)"/', $q['query'])));
+
+        $this->assertSame(2, $reads());
+
+        // A new request (or queue job) reads fresh rows
+        $this->app->forgetScopedInstances();
+        ConflictFinder::find('ar', 'غسالات');
+        $this->assertSame(4, $reads());
     }
 }
 

@@ -35,10 +35,7 @@ class ConflictFinder
                 ->pluck('model_id')
                 ->flip();
 
-            $rows = $model->newQuery()
-                ->where($source['where'] ?? [])
-                ->toBase()
-                ->get(array_values(array_unique(array_filter([$id, $title, $slug]))));
+            $rows = self::rows($model, $source['where'] ?? [], array_values(array_unique(array_filter([$id, $title, $slug]))));
 
             foreach ($rows as $row) {
                 if ($type === $exceptType && (string) $row->{$id} === (string) $exceptId) {
@@ -127,6 +124,18 @@ class ConflictFinder
         }
 
         return array_filter(array_map(fn ($key) => $owners[$key] ?? null, $keys));
+    }
+
+    /**
+     * A list of articles checks every row against the same tables, so each table is read
+     * once per request. The cache is a scoped binding: cleared between requests and jobs.
+     */
+    private static function rows(Model $model, array $where, array $columns): \Illuminate\Support\Collection
+    {
+        $cache = app('seo-panel.rows');
+        $key = md5(serialize([$model::class, $where, $columns]));
+
+        return $cache[$key] ??= $model->newQuery()->where($where)->toBase()->get($columns);
     }
 
     /** Plain column, or the JSON written by spatie/laravel-translatable. */

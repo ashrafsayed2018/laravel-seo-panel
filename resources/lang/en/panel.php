@@ -20,6 +20,8 @@ return [
     ],
     'score_note' => 'The score is a writing checklist, not a ranking guarantee.',
     'no_keyword' => 'Enter a focus keyword to run every check.',
+    'score_label' => 'SEO score for',
+    'score_no_keyword' => 'No focus keyword yet',
     'preview' => 'Search result preview',
     'mobile' => 'Mobile',
     'desktop' => 'Desktop',
