@@ -23,6 +23,9 @@ const clip = (text, fits) => {
 
 /** Reads 'ar_title' or 'title.ar' from the Livewire component. */
 const read = (wire, path) => {
+    // A text can be spread over several properties
+    if (Array.isArray(path)) return path.map((one) => read(wire, one)).filter((text) => typeof text === 'string' && text).join('\n')
+    if (!path) return ''
     const [first, ...rest] = path.split('.')
     return rest.reduce((value, key) => value?.[key], wire[first]) ?? ''
 }
@@ -82,7 +85,7 @@ const register = () => {
                 const input = {
                     keyword: this.keyword,
                     // Google sees the SEO title when there is one
-                    title: this.meta.title.trim() || String(read(wire, fields.title)),
+                    title: this.meta.title.trim() || String(read(wire, fields.seo_title)).trim() || String(read(wire, fields.title)),
                     slug: String(read(wire, fields.slug)),
                     description: String(read(wire, fields.description)),
                     html: String(read(wire, fields.content)),
@@ -160,13 +163,17 @@ const register = () => {
         locate(check) {
             this.notice = ''
             const target = targetOf(check.id)
-            const property = fields[target]
+            // The table's own SEO title is what Google sees, when it is filled
+            const ownTitle = target === 'title' && String(read(this.$wire, fields.seo_title)).trim() !== ''
+            const property = ownTitle ? fields.seo_title : fields[target]
+            const properties = [property].flat().filter(Boolean)
             // Apps with another editor can listen to this event, move the cursor themselves and call preventDefault()
             const event = new CustomEvent('seo-panel:locate', { bubbles: true, cancelable: true, detail: { check: { ...check }, target, property, locale: lang } })
             if (!this.$root.dispatchEvent(event)) return
 
-            const editor = target === 'content' ? editorFor(property) : null
-            if (editor) {
+            const editors = target === 'content' ? properties.map((one) => editorFor(one)).filter(Boolean) : []
+            if (editors.length) {
+                const editor = editors.find((one) => problemIn(one.getBody(), check)) ?? editors[0]
                 editor.getContainer()?.scrollIntoView({ block: 'center' })
                 editor.focus()
                 const problem = problemIn(editor.getBody(), check)
@@ -178,7 +185,7 @@ const register = () => {
             }
 
             const usesSeoTitle = target === 'title' && this.meta.title.trim() !== ''
-            const el = target === 'keyword' || usesSeoTitle ? document.getElementById(`seo-panel-${target}-${lang}`) : inputFor(property)
+            const el = target === 'keyword' || usesSeoTitle ? document.getElementById(`seo-panel-${target}-${lang}`) : properties.map((one) => inputFor(one)).find(Boolean)
             if (!el) {
                 this.notice = this.labels.not_located
                 return
@@ -197,7 +204,7 @@ const register = () => {
         },
         useIdea(text) {
             if (this.ideas.field === 'title' && hasMeta) this.meta.title = text
-            else this.$wire.$set(fields[this.ideas.field], text, false)
+            else this.$wire.$set((this.ideas.field === 'title' && fields.seo_title) || fields[this.ideas.field], text, false)
             this.ideas = { field: null, list: [], error: null, busy: false }
         },
 
@@ -208,9 +215,9 @@ const register = () => {
             this.links = { list, busy: false }
         },
         insertLink(page) {
-            const editor = editorFor(fields.content)
+            const editors = [fields.content].flat().map((one) => editorFor(one)).filter(Boolean)
             this.notice = ''
-            if (editor && addLink(editor, page.text, page.url)) this.links.list = this.links.list.filter((other) => other !== page)
+            if (editors.some((editor) => addLink(editor, page.text, page.url))) this.links.list = this.links.list.filter((other) => other !== page)
             else this.notice = this.labels.link_not_added
         },
 

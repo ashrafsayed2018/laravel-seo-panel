@@ -27,7 +27,7 @@ class Sitemap
         }
 
         return ! $meta->noindex
-            && (! $meta->canonical || Html::sameUrl($meta->canonical, (string) $source?->url($locale, $source->value($model->getAttributes(), 'slug', $locale))));
+            && (! $meta->canonical || Html::sameUrl($meta->canonical, (string) $source?->urlOf($model, $locale)));
     }
 
     /** Main image and content images as full addresses. @return list<string> */

@@ -32,6 +32,17 @@ trait WithSeoPanel
     #[Locked]
     public string|int|null $seoPanelId = null;
 
+    /**
+     * Override this when the form's property names differ from seo-panel.fields. The panel and
+     * the server both use it. Only name what differs, e.g. ['content' => ['intro.{locale}', 'body.{locale}']].
+     *
+     * @return array<string, string|list<string>>
+     */
+    public function seoPanelFields(): array
+    {
+        return [];
+    }
+
     /** Livewire runs this after mount(). Every language needs a key, so JavaScript gets objects, not lists. */
     public function mountWithSeoPanel(): void
     {
@@ -149,14 +160,12 @@ trait WithSeoPanel
     /** What SeoScore::analyze() needs, from the form as it is now. */
     private function seoPanelInput(string $locale): array
     {
-        $read = function (string $field) use ($locale): string {
-            $value = data_get($this, str_replace('{locale}', $locale, config("seo-panel.fields.{$field}")));
-
-            return is_scalar($value) ? (string) $value : '';
-        };
+        $fields = $this->seoPanelFields() + config('seo-panel.fields');
+        $read = fn (string $field) => SeoScore::readFields($this, $fields[$field] ?? null, $locale);
         $keyword = is_string($this->focusKeywords[$locale] ?? null) ? $this->focusKeywords[$locale] : '';
         // Like the panel: Google sees the SEO title when there is one
         $seoTitle = config('seo-panel.meta') && is_string($this->seoMeta[$locale]['title'] ?? null) ? trim($this->seoMeta[$locale]['title']) : '';
+        $seoTitle = $seoTitle !== '' ? $seoTitle : trim($read('seo_title'));
 
         return [
             'keyword' => $keyword,

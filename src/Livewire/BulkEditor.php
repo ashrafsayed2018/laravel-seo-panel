@@ -87,14 +87,14 @@ class BulkEditor extends Component
     {
         $source = $this->current();
         $ids = array_keys($this->rows);
-        $models = $source && $ids ? $source->config['model']::query()->findMany($ids)->keyBy(fn ($model) => $model->getKey()) : collect();
+        $models = $source && $ids ? $source->config['model']::query()->with($source->config['with'] ?? [])->findMany($ids)->keyBy(fn ($model) => $model->getKey()) : collect();
 
         return view('seo-panel::livewire.bulk-editor', [
             'sources' => collect(config('seo-panel.sources', []))->filter(fn ($config) => method_exists($config['model'], 'setFocusKeyword'))
                 ->map(fn ($config) => class_basename($config['model']))->all(),
             'items' => collect($ids)->filter(fn ($id) => isset($models[$id]))->mapWithKeys(fn ($id) => [$id => [
                 'title' => $source->value($models[$id]->getAttributes(), 'title', $this->locale()),
-                'url' => $source->url($this->locale(), $source->value($models[$id]->getAttributes(), 'slug', $this->locale())),
+                'url' => $source->urlOf($models[$id], $this->locale()),
                 'public' => $source->isPublic($models[$id]->getAttributes()),
             ]])->all(),
             'hasMeta' => $source && $this->hasMeta($source),

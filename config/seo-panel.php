@@ -34,6 +34,7 @@ return [
         'slug' => '{locale}_slug',
         'description' => '{locale}_meta_description',
         'content' => '{locale}_content',
+        'seo_title' => null, // e.g. '{locale}_meta_title', when your table already has one
         'image' => null, // e.g. 'image', shown in the social preview
     ],
 
@@ -45,6 +46,12 @@ return [
 
     /*
      | Your content models. Used by the duplicate check, <x-seo-head /> and redirects.
+     |
+     | "php artisan seo-panel:scan" finds your tables and prints these entries.
+     | Every table can have its own column names. content can be a list of columns.
+     | seo_title    : your own SEO title column, used instead of the title when it is filled.
+     | with         : relations to load for models that build their own address with
+     |                public function seoUrl(string $locale): ?string
      |
      | title / slug : database columns. {locale} is optional. JSON columns from
      |                spatie/laravel-translatable are read automatically.

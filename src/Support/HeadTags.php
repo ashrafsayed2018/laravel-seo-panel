@@ -57,7 +57,8 @@ class HeadTags
         $this->siteName = $this->setting('site_name') ?: (string) config('app.name');
         $suffix = $this->setting('title_suffix');
         $plain = $title ?: $read('title');
-        $this->title = $title === null && $meta?->title ? $meta->title : ($plain !== '' ? $plain.$suffix : $this->siteName);
+        $seoTitle = $meta?->title ?: $read('seo_title');
+        $this->title = $title === null && $seoTitle !== '' ? $seoTitle : ($plain !== '' ? $plain.$suffix : $this->siteName);
         $this->description = self::excerpt($description ?: ($read('description') ?: $read('content')));
         $this->noindex = $noindex ?? (bool) $meta?->noindex;
         $this->image = Html::imageUrl($image ?: ($meta?->og_image ?: ($read('image') ?: (string) $this->setting('default_image'))));
@@ -69,7 +70,7 @@ class HeadTags
         $this->ogDescription = $description === null && $meta?->og_description ? $meta->og_description : $this->description;
         $this->type = $type ?: ($source->config['type'] ?? 'website');
 
-        $own = $source?->url($this->locale, $read('slug')) ?? self::currentUrl();
+        $own = ($source ? $source->urlOf($model, $this->locale) : null) ?? self::currentUrl();
         $this->canonical = $canonical ?: ($meta?->canonical ?: $own);
 
         // A hidden page, or one that hands its value to another page, must not claim translations
@@ -81,7 +82,7 @@ class HeadTags
             $alternates = [];
             foreach (config('seo-panel.locales', []) as $locale) {
                 $row = $rows->get($locale);
-                $url = $read('title', $locale) !== '' ? $source->url($locale, $read('slug', $locale)) : null;
+                $url = $read('title', $locale) !== '' ? $source->urlOf($model, $locale) : null;
                 if ($url && ! $row?->noindex && ! $row?->canonical) {
                     $alternates[$locale] = $url;
                 }

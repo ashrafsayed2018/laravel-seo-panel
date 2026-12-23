@@ -36,7 +36,7 @@ class Schema
                 '@type' => 'Service',
                 'name' => $read('title'),
                 'description' => $read('description'),
-                'url' => $source->url($locale, $read('slug')),
+                'url' => $source->urlOf($model, $locale),
                 'areaServed' => $business['areaServed'] ?? null,
                 'provider' => ['@id' => $business['@id']],
             ]);

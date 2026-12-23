@@ -5,6 +5,7 @@ namespace Ashraf\SeoPanel\Support;
 use Ashraf\SeoPanel\Models\SeoRedirect;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 
 /** One entry of seo-panel.sources: how to read titles, slugs and addresses of a model. */
 class Source
@@ -22,23 +23,29 @@ class Source
         return null;
     }
 
+    /** The columns of a field. Only 'content' and similar texts should name more than one. @return list<string> */
+    public function columns(string $field, string $locale): array
+    {
+        return array_map(fn ($column) => str_replace('{locale}', $locale, $column), array_values(array_filter((array) ($this->config[$field] ?? []))));
+    }
+
     public function column(string $field, string $locale): ?string
     {
-        return isset($this->config[$field]) ? str_replace('{locale}', $locale, $this->config[$field]) : null;
+        return $this->columns($field, $locale)[0] ?? null;
     }
 
     /** Public pages. */
     public function query(): Builder
     {
-        return $this->config['model']::query()->where($this->config['where'] ?? []);
+        return $this->config['model']::query()->where($this->config['where'] ?? [])->with($this->config['with'] ?? []);
     }
 
     /** @param  array<string, mixed>  $attributes  raw database values */
     public function value(array $attributes, string $field, string $locale): string
     {
-        $column = $this->column($field, $locale);
+        $texts = array_map(fn ($column) => self::localized($attributes[$column] ?? '', $locale), $this->columns($field, $locale));
 
-        return $column === null ? '' : self::localized($attributes[$column] ?? '', $locale);
+        return implode("\n", array_filter($texts, fn ($text) => $text !== ''));
     }
 
     /** Sets one language of a field. Does not save. */
@@ -73,11 +80,25 @@ class Source
         return $pattern && $slug !== '' ? url(str_replace(['{locale}', '{slug}'], [$locale, rawurlencode($slug)], $pattern)) : null;
     }
 
+    /** Models can build their own address with seoUrl(string $locale): ?string, e.g. from two related slugs. */
+    public function buildsUrl(): bool
+    {
+        return method_exists($this->config['model'], 'seoUrl');
+    }
+
+    public function urlOf(Model $model, string $locale): ?string
+    {
+        return $this->buildsUrl() ? $model->seoUrl($locale) : $this->url($locale, $this->value($model->getAttributes(), 'slug', $locale));
+    }
+
     /** Address without the domain or the app's base folder, as redirects store it. */
     public function path(string $locale, string $slug): ?string
     {
-        $url = $this->url($locale, $slug);
+        return self::pathOf($this->url($locale, $slug));
+    }
 
+    public static function pathOf(?string $url): ?string
+    {
         if ($url === null) {
             return null;
         }
@@ -94,9 +115,9 @@ class Source
      *
      * @return list<string>
      */
-    public function linkPaths(string $slug): array
+    public function linkPaths(string $slug, ?string $url = null): array
     {
-        $paths = array_map(fn ($locale) => $this->path($locale, $slug), config('seo-panel.locales', []));
+        $paths = $this->buildsUrl() ? [self::pathOf($url)] : array_map(fn ($locale) => $this->path($locale, $slug), config('seo-panel.locales', []));
 
         return array_values(array_unique(array_map(SeoRedirect::normalize(...), array_filter($paths))));
     }
@@ -107,7 +128,10 @@ class Source
         $value = (string) $value;
 
         if (str_starts_with($value, '{') && is_array($json = json_decode($value, true))) {
-            return (string) ($json[$locale] ?? '');
+            $value = $json[$locale] ?? '';
+
+            // e.g. a list of questions and answers
+            return is_array($value) ? implode("\n", array_filter(Arr::flatten($value), is_string(...))) : (string) $value;
         }
 
         return $value;

@@ -30,14 +30,14 @@ class SiteReport
                     continue; // not translated
                 }
 
-                $path = $source->path($locale, $row['slug']);
+                $path = Source::pathOf($row['url']);
                 $stat = $path !== null ? $stats->get(hash('sha256', SeoRedirect::normalize($path))) : null;
                 $score = $scores->get($id);
 
                 $pages->push([
                     'key' => $where['model_type'].'|'.$id,
                     'title' => $row['title'],
-                    'url' => $source->url($locale, $row['slug']),
+                    'url' => $row['url'],
                     'edit' => isset($config['edit']) ? url(str_replace('{id}', rawurlencode((string) $id), $config['edit'])) : null,
                     'keyword' => $keywords[$id] ?? null,
                     'score' => $score?->score,

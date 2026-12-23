@@ -3,6 +3,7 @@
 namespace Ashraf\SeoPanel\Support;
 
 use Ashraf\SeoPanel\Models\SeoMeta;
+use Illuminate\Database\Eloquent\Model;
 
 /** Links between the contents of your pages. Menus, lists and footers are not part of it. */
 class LinkGraph
@@ -36,8 +37,9 @@ class LinkGraph
                 ->get(['model_id', 'locale'])->mapWithKeys(fn ($row) => [$row->model_id.'|'.$row->locale => true]);
 
             // One page at a time: contents can be large
-            foreach ($source->query()->toBase()->orderBy($model->getKeyName())->cursor() as $row) {
-                $row = (array) $row;
+            $rows = $source->buildsUrl() ? $source->query()->lazyById(200) : $source->query()->toBase()->orderBy($model->getKeyName())->cursor();
+            foreach ($rows as $record) {
+                $row = $record instanceof Model ? $record->getAttributes() : (array) $record;
                 $id = $row[$model->getKeyName()];
 
                 foreach ($locales as $locale) {
@@ -45,11 +47,11 @@ class LinkGraph
                         $linked[$path]["{$type}|{$id}"] = true;
                     }
 
-                    $url = $source->url($locale, $source->value($row, 'slug', $locale));
+                    $url = $record instanceof Model ? $record->seoUrl($locale) : $source->url($locale, $source->value($row, 'slug', $locale));
                     $title = $source->value($row, 'title', $locale);
                     if ($url !== null && $title !== '' && ! isset($hidden["{$id}|{$locale}"])) {
                         $pages[] = [
-                            'paths' => $source->linkPaths($source->value($row, 'slug', $locale)), 'from' => "{$type}|{$id}",
+                            'paths' => $source->linkPaths($source->value($row, 'slug', $locale), $url), 'from' => "{$type}|{$id}",
                             'model' => $config['model'], 'id' => $id, 'locale' => $locale, 'title' => $title, 'url' => $url,
                         ];
                     }

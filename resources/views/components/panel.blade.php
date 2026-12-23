@@ -3,6 +3,9 @@
 @php
     $rtl = in_array($locale, ['ar', 'fa', 'ur', 'he'], true);
     $dir = $rtl ? 'rtl' : 'ltr';
+    // The form can name its own properties
+    $form = app('livewire')->current();
+    $fields += $form && method_exists($form, 'seoPanelFields') ? $form->seoPanelFields() : [];
     $options = [
         'lang' => $locale,
         'rtl' => $rtl,

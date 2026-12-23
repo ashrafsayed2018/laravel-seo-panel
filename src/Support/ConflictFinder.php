@@ -46,7 +46,7 @@ class ConflictFinder
                 };
 
                 if ($match) {
-                    $found[] = ['type' => $match, 'title' => $row['title'], 'url' => $page->url($locale, $row['slug'])];
+                    $found[] = ['type' => $match, 'title' => $row['title'], 'url' => $row['url']];
                 }
             }
         }
@@ -87,9 +87,6 @@ class ConflictFinder
             /** @var Model $model */
             $model = new $source['model'];
             $type = $model->getMorphClass();
-            $id = $model->getKeyName();
-            $title = $page->column('title', $locale);
-            $slug = $page->column('slug', $locale);
 
             $used = FocusKeyword::query()
                 ->where(['model_type' => $type, 'locale' => $locale])
@@ -101,17 +98,8 @@ class ConflictFinder
                 continue;
             }
 
-            $rows = $model->newQuery()
-                ->whereKey($used->keys()->all())
-                ->where($source['where'] ?? [])
-                ->toBase()
-                ->get(array_values(array_unique(array_filter([$id, $title, $slug]))));
-
-            foreach ($rows as $row) {
-                $owners[$used[$row->{$id}]] ??= [
-                    'title' => Source::localized($row->{$title}, $locale),
-                    'url' => $page->url($locale, $slug ? Source::localized($row->{$slug}, $locale) : ''),
-                ];
+            foreach (array_intersect_key(self::rows($page, $locale), $used->all()) as $id => $row) {
+                $owners[$used[$id]] ??= ['title' => $row['title'], 'url' => $row['url']];
             }
         }
 
@@ -124,7 +112,7 @@ class ConflictFinder
      * A list of articles checks every row against the same tables, so each table is read
      * once per request. The cache is a scoped binding: cleared between requests and jobs.
      *
-     * @return array<int|string, array{title: string, slug: string}> model id => row
+     * @return array<int|string, array{title: string, slug: string, url: ?string}> model id => row
      */
     public static function rows(Source $source, string $locale): array
     {
@@ -133,13 +121,22 @@ class ConflictFinder
 
         return $cache[$key] ??= (function () use ($source, $locale) {
             $id = (new $source->config['model'])->getKeyName();
-            $columns = array_filter([$id, $source->column('title', $locale), $source->column('slug', $locale)]);
 
-            return $source->query()->toBase()->get(array_values(array_unique($columns)))
-                ->mapWithKeys(fn ($row) => [$row->{$id} => [
-                    'title' => $source->value((array) $row, 'title', $locale),
-                    'slug' => $source->value((array) $row, 'slug', $locale),
-                ]])->all();
+            // Models that build their own address need all their columns and relations
+            $rows = $source->buildsUrl()
+                ? $source->query()->get()->toBase()
+                : $source->query()->toBase()->get(array_values(array_unique([$id, ...$source->columns('title', $locale), ...$source->columns('slug', $locale)])));
+
+            return $rows->mapWithKeys(function ($row) use ($source, $locale, $id) {
+                $values = $row instanceof Model ? $row->getAttributes() : (array) $row;
+                $slug = $source->value($values, 'slug', $locale);
+
+                return [$values[$id] => [
+                    'title' => $source->value($values, 'title', $locale),
+                    'slug' => $slug,
+                    'url' => $row instanceof Model ? $row->seoUrl($locale) : $source->url($locale, $slug),
+                ]];
+            })->all();
         })();
     }
 

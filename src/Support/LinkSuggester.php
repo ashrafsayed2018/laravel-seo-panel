@@ -30,9 +30,9 @@ class LinkSuggester
             $keywords = FocusKeyword::where(['model_type' => $type, 'locale' => $locale])->pluck('keyword', 'model_id');
 
             foreach (ConflictFinder::rows($source, $locale) as $id => $row) {
-                $url = $source->url($locale, $row['slug']);
+                $url = $row['url'];
                 if ($url === null || $row['title'] === '' || ($type === $exceptType && (string) $id === (string) $exceptId)
-                    || array_intersect_key($linked, array_flip($source->linkPaths($row['slug'])))) {
+                    || array_intersect_key($linked, array_flip($source->linkPaths($row['slug'], $url)))) {
                     continue;
                 }
 

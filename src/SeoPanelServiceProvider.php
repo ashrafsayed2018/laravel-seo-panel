@@ -3,6 +3,7 @@
 namespace Ashraf\SeoPanel;
 
 use Ashraf\SeoPanel\Console\RescoreCommand;
+use Ashraf\SeoPanel\Console\ScanCommand;
 use Ashraf\SeoPanel\Console\SearchConsoleCommand;
 use Ashraf\SeoPanel\Contracts\SearchConsole;
 use Ashraf\SeoPanel\Contracts\WritingAssistant;
@@ -62,7 +63,7 @@ class SeoPanelServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RescoreCommand::class, SearchConsoleCommand::class]);
+            $this->commands([RescoreCommand::class, ScanCommand::class, SearchConsoleCommand::class]);
             $this->publishes([__DIR__.'/../config/seo-panel.php' => config_path('seo-panel.php')], 'seo-panel-config');
             $this->publishes([__DIR__.'/../resources/lang' => $this->app->langPath('vendor/seo-panel')], 'seo-panel-lang');
             $this->publishes([__DIR__.'/../resources/views' => resource_path('views/vendor/seo-panel')], 'seo-panel-views');
