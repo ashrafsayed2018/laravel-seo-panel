@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 - unreleased
+## 1.5.0 - 2026-12-24
 
 Existing scores do not change: the new checks are tips until you choose `'ruleset' => 2`. Run `php artisan migrate` after updating. If you published the package's views, publish them again.
 
