@@ -1,0 +1,236 @@
+# Technical Requirements: Laravel SEO Panel
+
+| | |
+|---|---|
+| Package | `ashraf/laravel-seo-panel` |
+| Version | 1.0.0 |
+| Namespace | `Ashraf\SeoPanel` |
+| License | MIT |
+| Date | 2026-12-23 |
+
+## 1. Purpose
+
+Add a Rank Math style SEO panel to the Livewire article editors of any Laravel app. The panel helps a writer check an article before publishing. It does not guarantee rankings and does not change the public pages.
+
+**In scope:** focus keyword, live score, Google preview, Arabic-aware matching, duplicate keyword warning.
+
+**Out of scope:** meta tags, sitemaps, schema markup, redirects, noindex controls, rank tracking, AI writing, WordPress, and forms that do not use Livewire.
+
+## 2. System requirements
+
+| Requirement | Version |
+|---|---|
+| PHP | 8.2 or later, with `mbstring` |
+| Laravel | 11, 12 or 13 |
+| Livewire | 3.5 or later, or 4 |
+| Alpine.js | The copy included with Livewire |
+| Database | Any database supported by Laravel migrations |
+| Browser | A current version of Chrome, Edge, Firefox or Safari |
+
+Not required: Tailwind CSS, Filament, Node.js or a build step. Node.js 20+ is needed only to change the package's JavaScript.
+
+If the app sends a Content Security Policy, it must allow inline scripts and styles on the editor pages.
+
+### Test status
+
+| Environment | Status |
+|---|---|
+| Laravel 12 + Livewire 3.7, PHP 8.3, SQLite | Tested, including in Chromium |
+| Laravel 12 + Livewire 4.4, PHP 8.3, SQLite | Tested, including in Chromium |
+| Laravel 11 and 13 | Allowed by `composer.json`, not tested |
+| MySQL / MariaDB | Not tested |
+| Firefox and Safari | Not tested |
+| Installation with `composer require` | Not tested |
+
+## 3. What the host app must provide
+
+1. An Eloquent model for the content, using the `HasFocusKeywords` trait. Integer, UUID and ULID keys are supported.
+2. Livewire create and edit components using the `WithSeoPanel` trait.
+3. Livewire properties for the title, slug, meta description and content.
+4. A text editor that updates its Livewire property while the writer types, for example with `@entangle`.
+5. Authorization on the create and edit pages. The package adds no routes and no access rules of its own.
+
+## 4. Functional requirements
+
+### 4.1 Focus keyword
+
+- **FR-1** Store one focus keyword per model and per language, up to 120 characters.
+- **FR-2** The keyword is optional. An empty keyword deletes the stored record.
+- **FR-3** Load the saved keyword when the edit page opens.
+- **FR-4** Delete the keywords when the model is permanently deleted. Keep them when it is soft-deleted.
+
+### 4.2 Live score
+
+- **FR-5** Calculate a score from 0 to 100 in the browser, without a server request.
+- **FR-6** Update about 150 ms after the last change to the keyword, title, slug, description or content.
+- **FR-7** Give each check a status: good (full points), could improve (half points) or missing (0 points).
+- **FR-8** List missing checks first, then those that could improve, then good ones.
+- **FR-9** Without a keyword, run only the general checks. The maximum score is then 32.
+- **FR-10** Color the score green from 80, amber from 50 to 79, and red below 50.
+
+| Check | Points | Good | Could improve |
+|---|---:|---|---|
+| Keyword in title | 15 | Full phrase | All words, not together |
+| Keyword near title start | 5 | At most 2 words before it | Later in the title |
+| Keyword in meta description | 10 | Full phrase | All words, not together |
+| Keyword in slug | 10 | Full phrase | All words, not together |
+| Keyword in first 100 words | 10 | Full phrase | All words, not together |
+| Keyword in an H2, H3 or H4 | 8 | Full phrase | All words, not together |
+| Keyword use in content | 5 | 2 or more times | Once |
+| Keyword is unique | 5 | No competing page | Only in other titles |
+| Title length | 5 | 50 to 65 characters | 30 to 70 |
+| Meta description length | 7 | 110 to 160 characters | 70 to 180 |
+| Content length | 8 | 600 words or more | 300 to 599 |
+| Internal links | 7 | 2 or more | 1 |
+| Images and alt text | 5 | All images have alt text | Some alt text is missing |
+| **Total** | **100** | | |
+
+Keyword use gets 0 points as over-repetition when the phrase appears more than 3 times **and** its words make up more than 4% of the content.
+
+A link is internal when it is relative, or when its host matches `APP_URL` with or without `www`. Phone, email and `#` links do not count.
+
+### 4.3 Google preview
+
+- **FR-11** Show the URL path, title and description as a search result.
+- **FR-12** Offer mobile and desktop views.
+- **FR-13** Shorten the title by its pixel width: 580 px on desktop, 640 px across two lines on mobile.
+- **FR-14** Shorten the description at about 158 characters on desktop and 120 on mobile.
+- **FR-15** Use right-to-left layout for Arabic, Persian, Urdu and Hebrew.
+
+The preview is an estimate. Google may show a different title or description.
+
+### 4.4 Arabic-aware matching
+
+- **FR-16** Compare text after normalization, using the same rules in PHP and JavaScript.
+
+| Rule | Example |
+|---|---|
+| Unify alef forms | أ إ آ ٱ → ا |
+| Unify final letters | ة → ه, ى → ي |
+| Unify hamza carriers | ؤ → و, ئ → ي |
+| Remove tashkeel and tatweel | غسّالات → غسالات |
+| Convert Arabic numerals | ٢٤ → 24 |
+| Remove "ال" and its joined forms | الغسالات, بالغسالات, للغسالات → غسالات |
+| Ignore common short words | في، من، على، عن، إلى / the, in, of, for |
+| Ignore case and punctuation | Washing-Machine → washing machine |
+
+"ال" is removed only when at least 3 letters remain, so short words such as "والد" stay unchanged.
+
+Word order matters. Singular and plural forms, and synonyms, are treated as different words.
+
+### 4.5 Duplicate keyword warning
+
+- **FR-17** Search the models listed in `seo-panel.sources` about 500 ms after the keyword changes.
+- **FR-18** Report three kinds of conflict: same focus keyword, matching service page, and keyword in another title.
+- **FR-19** Exclude the article being edited, and pages that do not match the source's `where` conditions.
+- **FR-20** Show up to 5 results with links, strongest first. The warning does not block saving.
+
+## 5. Data model
+
+The package creates one table, `seo_focus_keywords`, and does not change the app's tables.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | Primary key |
+| `model_type` | string(191) | Morph class |
+| `model_id` | string(36) | Integer, UUID or ULID |
+| `locale` | string(10) | `ar`, `en`, ... |
+| `keyword` | string(120) | As typed |
+| `keyword_key` | string(120) | Normalized copy used for matching |
+| `created_at`, `updated_at` | timestamp | |
+
+Indexes:
+- Unique: `model_type`, `model_id`, `locale`
+- Index: `keyword_key`, `locale`
+
+There is no foreign key, because the table is polymorphic. Deleting rows with a direct database query skips the cleanup in FR-4.
+
+## 6. Public API
+
+| Item | Use |
+|---|---|
+| `HasFocusKeywords` | Trait for the content model |
+| `$model->focusKeyword($locale)` | Read a saved keyword |
+| `$model->setFocusKeyword($locale, $keyword)` | Save or clear a keyword |
+| `WithSeoPanel` | Trait for the Livewire component |
+| `loadFocusKeywords($model)` | Call in `mount()` on the edit page |
+| `saveFocusKeywords($model)` | Call after the model is saved |
+| `<x-seo-panel locale="ar" />` | The panel. Optional: `:fields`, `path` |
+
+`WithSeoPanel` adds the public properties `focusKeywords`, `seoPanelType` and `seoPanelId`, and the method `keywordConflicts`. The host component must not use these names for anything else.
+
+## 7. Configuration
+
+File: `config/seo-panel.php`
+
+| Key | Purpose |
+|---|---|
+| `locales` | Content languages, for example `['ar', 'en']` |
+| `fields` | Livewire property names. `{locale}` is replaced with the language |
+| `preview_path` | URL path shown before the slug, per language |
+| `sources` | Models checked for duplicates. An empty list turns the check off |
+
+Each source supports `model`, `title`, `slug`, `where`, `match` (`contains` or `exact`), `url` and `label`. JSON columns from `spatie/laravel-translatable` are read automatically.
+
+Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
+
+## 8. Non-functional requirements
+
+**Performance**
+- Scoring runs in the browser and sends no request.
+- The CSS and JavaScript total about 7.5 KB before compression and are included once per page.
+- Each duplicate search reads the key, title and slug of every row that matches the source's conditions. This suits sites with hundreds or a few thousand pages. Larger sites need an indexed search.
+
+**Security**
+- `seoPanelType` and `seoPanelId` are locked, so the browser cannot change them.
+- Titles and keywords are shown as text, not HTML.
+- `keywordConflicts` returns the titles and URLs of matching pages to anyone who can open the editor. Use `where` to leave out private content.
+
+**Accessibility**
+- The keyword field has a label, and every control works with the keyboard.
+- Each check has a text status as well as a color and icon.
+
+**Compatibility**
+- CSS classes start with `seo-panel`, and the Alpine component is named `ashrafSeoPanel`, to avoid clashes with the host app.
+- The panel works after `wire:navigate`.
+- The interface is available in Arabic and English and follows the app's language.
+
+## 9. Package structure
+
+```text
+config/seo-panel.php                 Settings
+database/migrations/                 seo_focus_keywords table
+dist/seo-panel.js                    Compiled script used by the panel
+resources/css/seo-panel.css          Styles
+resources/js/                        Script source: normalize, analyze, panel
+resources/lang/{ar,en}/panel.php     Texts
+resources/views/components/          Panel markup
+src/Concerns/HasFocusKeywords.php    Model trait
+src/Livewire/WithSeoPanel.php        Livewire trait
+src/Models/FocusKeyword.php          Keyword record
+src/Support/ConflictFinder.php       Duplicate search
+src/Support/KeywordNormalizer.php    Arabic and English normalization
+src/SeoPanelServiceProvider.php      Registration
+tests/                               PHP and JavaScript tests
+```
+
+## 10. Acceptance criteria
+
+The package is ready to use in an app when:
+
+- [ ] `composer require` and `php artisan migrate` finish without errors.
+- [ ] The panel appears on the create and edit pages for every configured language.
+- [ ] The score changes while typing in the title, description and content editor.
+- [ ] A saved keyword appears again when the article is reopened.
+- [ ] Clearing the keyword and saving removes it.
+- [ ] "تصليح الغسالات بالكويت" and "تصليح غسالات في الكويت" are reported as duplicates.
+- [ ] The article being edited is not reported as its own duplicate.
+- [ ] Unpublished articles are not reported.
+- [ ] The preview reads right to left for Arabic and fits a phone screen.
+- [ ] `composer test` and `npm test` pass.
+
+## 11. Known limits
+
+- Analysis reads the content field only. Text added by page templates or other fields is not counted.
+- The length and repetition limits are writing guidelines, not Google rules.
+- Existing articles have no focus keyword until someone adds one. Until then, they are matched by title only.
