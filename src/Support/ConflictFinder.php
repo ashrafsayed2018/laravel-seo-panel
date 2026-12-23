@@ -69,6 +69,66 @@ class ConflictFinder
         return array_slice($found, 0, $limit);
     }
 
+    /**
+     * Pages that already use one of these keywords as their primary keyword.
+     *
+     * @param  array<mixed>  $keywords
+     * @return array<string, array{title: string, url: ?string}> keyword => page
+     */
+    public static function primaryOwners(string $locale, array $keywords, ?string $exceptType = null, string|int|null $exceptId = null): array
+    {
+        if (! in_array($locale, config('seo-panel.locales', []), true)) {
+            return [];
+        }
+
+        $keys = [];
+        foreach (array_slice($keywords, 0, (int) config('seo-panel.max_secondary', 4)) as $keyword) {
+            if (is_string($keyword) && ($key = KeywordNormalizer::key(mb_substr($keyword, 0, 120))) !== '') {
+                $keys[$keyword] = $key;
+            }
+        }
+
+        if (! $keys) {
+            return [];
+        }
+
+        $owners = [];
+
+        foreach (config('seo-panel.sources', []) as $source) {
+            /** @var Model $model */
+            $model = new $source['model'];
+            $type = $model->getMorphClass();
+            $id = $model->getKeyName();
+            $title = str_replace('{locale}', $locale, $source['title']);
+            $slug = isset($source['slug']) ? str_replace('{locale}', $locale, $source['slug']) : null;
+
+            $used = FocusKeyword::query()
+                ->where(['model_type' => $type, 'locale' => $locale])
+                ->whereIn('keyword_key', array_values($keys))
+                ->when($type === $exceptType, fn ($query) => $query->where('model_id', '!=', (string) $exceptId))
+                ->pluck('keyword_key', 'model_id');
+
+            if ($used->isEmpty()) {
+                continue;
+            }
+
+            $rows = $model->newQuery()
+                ->whereKey($used->keys()->all())
+                ->where($source['where'] ?? [])
+                ->toBase()
+                ->get(array_values(array_unique(array_filter([$id, $title, $slug]))));
+
+            foreach ($rows as $row) {
+                $owners[$used[$row->{$id}]] ??= [
+                    'title' => self::localized($row->{$title}, $locale),
+                    'url' => self::url($source, $locale, $slug ? self::localized($row->{$slug}, $locale) : ''),
+                ];
+            }
+        }
+
+        return array_filter(array_map(fn ($key) => $owners[$key] ?? null, $keys));
+    }
+
     /** Plain column, or the JSON written by spatie/laravel-translatable. */
     private static function localized(mixed $value, string $locale): string
     {

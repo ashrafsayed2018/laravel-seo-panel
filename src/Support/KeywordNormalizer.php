@@ -40,6 +40,29 @@ class KeywordNormalizer
         return implode(' ', self::tokens($text));
     }
 
+    /**
+     * Trimmed keywords without empty values, spelling variants of each other, or of the primary keyword.
+     *
+     * @return list<string>
+     */
+    public static function uniqueList(array $keywords, string $primary, int $max): array
+    {
+        $seen = [self::key($primary) => true];
+        $list = [];
+
+        foreach ($keywords as $keyword) {
+            $keyword = is_string($keyword) ? trim(mb_substr($keyword, 0, 120)) : '';
+            $key = self::key($keyword);
+
+            if ($key !== '' && ! isset($seen[$key]) && count($list) < $max) {
+                $seen[$key] = true;
+                $list[] = $keyword;
+            }
+        }
+
+        return $list;
+    }
+
     public static function contains(?string $text, string $key): bool
     {
         return $key !== '' && str_contains(' '.self::key($text).' ', ' '.$key.' ');

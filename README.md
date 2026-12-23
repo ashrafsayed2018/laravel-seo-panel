@@ -3,6 +3,7 @@
 A Rank Math style SEO panel for your own Livewire article editor.
 
 - Focus keyword per article and per language
+- Up to 4 secondary keywords, checked without changing the score
 - Live score out of 100 while typing, calculated in the browser
 - Google preview for mobile and desktop
 - Arabic-aware matching: أ/ا, ة/ه, ى/ي, tashkeel, Arabic numerals, "ال" and "بال"
@@ -106,6 +107,29 @@ class Edit extends Component
 ```
 
 Every model listed here needs a `title` column. Leave `sources` empty to turn the check off.
+
+## Primary and secondary keywords
+
+Use one primary keyword per article and, if they fit naturally, a few close variations as secondary keywords. A different service or topic needs its own article.
+
+In code:
+
+```php
+$article->setFocusKeyword('en', 'washing machine repair kuwait', ['washing machine technician']);
+$article->focusKeyword('en');
+$article->secondaryKeywords('en');
+```
+
+Set `max_secondary` in `config/seo-panel.php` to change the limit, or to `0` to hide the field.
+
+## Upgrade from 1.0
+
+```bash
+composer update ashraf/laravel-seo-panel
+php artisan migrate
+```
+
+No code changes are needed. If you published the package's views, publish them again to see the new field.
 
 ## Different field names
 

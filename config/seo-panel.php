@@ -5,6 +5,9 @@ return [
     // Content languages. A single-language site can use ['ar'] or ['en'].
     'locales' => ['ar', 'en'],
 
+    // Secondary keywords allowed per article and language. 0 hides the field.
+    'max_secondary' => 4,
+
     /*
      | Livewire properties the panel reads. {locale} becomes ar / en.
      | Arrays work too: 'title' => 'title.{locale}'. Single language: 'title' => 'title'.

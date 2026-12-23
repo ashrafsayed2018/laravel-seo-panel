@@ -1,4 +1,5 @@
-import { analyze } from './analyze.js'
+import { analyze, analyzeSecondary } from './analyze.js'
+import { tokens } from './normalize.js'
 
 const ORDER = { bad: 0, ok: 1, good: 2 }
 
@@ -27,7 +28,7 @@ const register = () => {
     if (window.__ashrafSeoPanel) return
     window.__ashrafSeoPanel = true
 
-    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels }) => ({
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max }) => ({
         rtl,
         labels,
         device: 'mobile',
@@ -35,6 +36,11 @@ const register = () => {
         checks: [],
         conflicts: [],
         keyword: '',
+        max,
+        secondary: [],
+        secondaryChecks: [],
+        owners: {},
+        draft: '',
         title: '',
         description: '',
         slug: '',
@@ -47,6 +53,13 @@ const register = () => {
             this.keyword = read(wire, `focusKeywords.${lang}`)
             this.$watch('keyword', (value) => wire.$set(`focusKeywords.${lang}`, value, false))
 
+            this.secondary = [...(read(wire, `secondaryKeywords.${lang}`) || [])]
+            this.$watch('secondary', (value) => {
+                wire.$set(`secondaryKeywords.${lang}`, [...value], false)
+                this.findOwners()
+            })
+            if (this.secondary.length) this.findOwners()
+
             window.Alpine.effect(() => {
                 const input = {
                     keyword: this.keyword,
@@ -57,11 +70,13 @@ const register = () => {
                     conflicts: this.conflicts,
                     host,
                 }
+                const secondary = [...this.secondary]
                 clearTimeout(timer)
                 timer = setTimeout(() => {
                     const result = analyze(input)
                     this.score = result.score
                     this.checks = result.checks.sort((a, b) => ORDER[a.status] - ORDER[b.status])
+                    this.secondaryChecks = analyzeSecondary({ keywords: secondary, primary: input.keyword, html: input.html })
                     this.title = input.title.trim()
                     this.description = input.description.trim()
                     this.slug = input.slug
@@ -77,6 +92,32 @@ const register = () => {
                     }, 500)
                 }
             })
+        },
+
+        /** Enter, a comma or leaving the field adds what was typed. Several can be pasted at once. */
+        addSecondary() {
+            const known = new Set([this.keyword, ...this.secondary].map((k) => tokens(k).join(' ')))
+            const list = [...this.secondary]
+            for (const part of this.draft.split(/[,،\n]/)) {
+                const keyword = part.trim().slice(0, 120)
+                const key = tokens(keyword).join(' ')
+                if (!key || known.has(key) || list.length >= max) continue
+                known.add(key)
+                list.push(keyword)
+            }
+            this.draft = ''
+            if (list.length > this.secondary.length) this.secondary = list
+        },
+        removeSecondary(keyword) {
+            this.secondary = this.secondary.filter((k) => k !== keyword)
+        },
+        async findOwners() {
+            const asked = [...this.secondary]
+            const found = asked.length ? await this.$wire.secondaryConflicts(lang, asked) : {}
+            if (asked.join('\n') === this.secondary.join('\n')) this.owners = found
+        },
+        secondaryTone(check) {
+            return check.status === 'good' && this.owners[check.keyword] ? 'ok' : check.status
         },
 
         get tone() {

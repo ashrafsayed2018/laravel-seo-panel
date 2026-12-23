@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Package | `ashraf/laravel-seo-panel` |
-| Version | 1.0.0 |
+| Version | 1.1.0 |
 | Namespace | `Ashraf\SeoPanel` |
 | License | MIT |
 | Date | 2026-12-23 |
@@ -12,7 +12,7 @@
 
 Add a Rank Math style SEO panel to the Livewire article editors of any Laravel app. The panel helps a writer check an article before publishing. It does not guarantee rankings and does not change the public pages.
 
-**In scope:** focus keyword, live score, Google preview, Arabic-aware matching, duplicate keyword warning.
+**In scope:** focus keyword, secondary keywords, live score, Google preview, Arabic-aware matching, duplicate keyword warning.
 
 **Out of scope:** meta tags, sitemaps, schema markup, redirects, noindex controls, rank tracking, AI writing, WordPress, and forms that do not use Livewire.
 
@@ -37,8 +37,9 @@ If the app sends a Content Security Policy, it must allow inline scripts and sty
 |---|---|
 | Laravel 12 + Livewire 3.7, PHP 8.3, SQLite | Tested, including in Chromium |
 | Laravel 12 + Livewire 4.4, PHP 8.3, SQLite | Tested, including in Chromium |
+| Laravel 12 + Livewire 4.4, PHP 8.3, MariaDB 10.11 | Tested in Chromium |
 | Laravel 11 and 13 | Allowed by `composer.json`, not tested |
-| MySQL / MariaDB | Not tested |
+| MySQL | Not tested |
 | Firefox and Safari | Not tested |
 | Installation with `composer require` | Not tested |
 
@@ -58,6 +59,16 @@ If the app sends a Content Security Policy, it must allow inline scripts and sty
 - **FR-2** The keyword is optional. An empty keyword deletes the stored record.
 - **FR-3** Load the saved keyword when the edit page opens.
 - **FR-4** Delete the keywords when the model is permanently deleted. Keep them when it is soft-deleted.
+
+#### Secondary keywords
+
+- **FR-21** Store up to 4 secondary keywords per model and language. The limit is `max_secondary`.
+- **FR-22** Show the field once a primary keyword exists. Add a keyword with Enter, a comma (`,` or `،`) or by leaving the field.
+- **FR-23** Reject spelling variants of the primary keyword and of keywords already in the list.
+- **FR-24** Show for each keyword whether it is in a subheading, in the content, split up, or missing.
+- **FR-25** Warn when another page uses it as its primary keyword, with a link to that page.
+- **FR-26** Secondary keywords never change the score.
+- **FR-27** Clearing the primary keyword and saving also removes the secondary keywords.
 
 ### 4.2 Live score
 
@@ -137,6 +148,7 @@ The package creates one table, `seo_focus_keywords`, and does not change the app
 | `locale` | string(10) | `ar`, `en`, ... |
 | `keyword` | string(120) | As typed |
 | `keyword_key` | string(120) | Normalized copy used for matching |
+| `secondary` | json, nullable | List of secondary keywords |
 | `created_at`, `updated_at` | timestamp | |
 
 Indexes:
@@ -151,13 +163,14 @@ There is no foreign key, because the table is polymorphic. Deleting rows with a 
 |---|---|
 | `HasFocusKeywords` | Trait for the content model |
 | `$model->focusKeyword($locale)` | Read a saved keyword |
-| `$model->setFocusKeyword($locale, $keyword)` | Save or clear a keyword |
+| `$model->secondaryKeywords($locale)` | Read the saved secondary keywords |
+| `$model->setFocusKeyword($locale, $keyword, $secondary)` | Save or clear keywords. Leave out `$secondary` to keep the saved list |
 | `WithSeoPanel` | Trait for the Livewire component |
 | `loadFocusKeywords($model)` | Call in `mount()` on the edit page |
 | `saveFocusKeywords($model)` | Call after the model is saved |
 | `<x-seo-panel locale="ar" />` | The panel. Optional: `:fields`, `path` |
 
-`WithSeoPanel` adds the public properties `focusKeywords`, `seoPanelType` and `seoPanelId`, and the method `keywordConflicts`. The host component must not use these names for anything else.
+`WithSeoPanel` adds the public properties `focusKeywords`, `secondaryKeywords`, `seoPanelType` and `seoPanelId`, and the methods `keywordConflicts`, `secondaryConflicts` and `mountWithSeoPanel`. The host component must not use these names for anything else.
 
 ## 7. Configuration
 
@@ -166,6 +179,7 @@ File: `config/seo-panel.php`
 | Key | Purpose |
 |---|---|
 | `locales` | Content languages, for example `['ar', 'en']` |
+| `max_secondary` | Secondary keywords allowed. `0` hides the field |
 | `fields` | Livewire property names. `{locale}` is replaced with the language |
 | `preview_path` | URL path shown before the slug, per language |
 | `sources` | Models checked for duplicates. An empty list turns the check off |
@@ -178,13 +192,13 @@ Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
 **Performance**
 - Scoring runs in the browser and sends no request.
-- The CSS and JavaScript total about 7.5 KB before compression and are included once per page.
+- The CSS and JavaScript total about 10 KB before compression and are included once per page.
 - Each duplicate search reads the key, title and slug of every row that matches the source's conditions. This suits sites with hundreds or a few thousand pages. Larger sites need an indexed search.
 
 **Security**
 - `seoPanelType` and `seoPanelId` are locked, so the browser cannot change them.
 - Titles and keywords are shown as text, not HTML.
-- `keywordConflicts` returns the titles and URLs of matching pages to anyone who can open the editor. Use `where` to leave out private content.
+- `keywordConflicts` and `secondaryConflicts` return the titles and URLs of matching pages to anyone who can open the editor. Use `where` to leave out private content.
 
 **Accessibility**
 - The keyword field has a label, and every control works with the keyboard.
@@ -199,7 +213,7 @@ Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
 ```text
 config/seo-panel.php                 Settings
-database/migrations/                 seo_focus_keywords table
+database/migrations/                 seo_focus_keywords table and its secondary column
 dist/seo-panel.js                    Compiled script used by the panel
 resources/css/seo-panel.css          Styles
 resources/js/                        Script source: normalize, analyze, panel
@@ -226,6 +240,7 @@ The package is ready to use in an app when:
 - [ ] "تصليح الغسالات بالكويت" and "تصليح غسالات في الكويت" are reported as duplicates.
 - [ ] The article being edited is not reported as its own duplicate.
 - [ ] Unpublished articles are not reported.
+- [ ] Secondary keywords are saved, reloaded, and do not change the score.
 - [ ] The preview reads right to left for Arabic and fits a phone screen.
 - [ ] `composer test` and `npm test` pass.
 

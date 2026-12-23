@@ -10,6 +10,7 @@
         'path' => $path ?? config("seo-panel.preview_path.{$locale}", ''),
         'fields' => array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields')),
         'labels' => __('seo-panel::panel'),
+        'max' => (int) config('seo-panel.max_secondary', 4),
     ];
 @endphp
 
@@ -48,6 +49,33 @@
         </ul>
         <p class="seo-panel__note">{{ __('seo-panel::panel.conflicts_tip') }}</p>
     </div>
+
+    @if(config('seo-panel.max_secondary', 4) > 0)
+        <div class="seo-panel__block" x-show="keyword.trim() || secondary.length" style="display: none">
+            <label for="seo-panel-secondary-{{ $locale }}" class="seo-panel__label">
+                {{ __('seo-panel::panel.secondary') }} <span class="seo-panel__count" dir="ltr" x-text="secondary.length + ' / ' + max"></span>
+            </label>
+            <input type="text" id="seo-panel-secondary-{{ $locale }}" class="seo-panel__input" x-model="draft" dir="{{ $dir }}" autocomplete="off" enterkeyhint="done"
+                   placeholder="{{ __('seo-panel::panel.secondary_placeholder') }}" x-show="secondary.length < max"
+                   x-on:keydown.enter.prevent="addSecondary()" x-on:input="/[,،]/.test(draft) && addSecondary()" x-on:blur="addSecondary()">
+            <ul class="seo-panel__secondary">
+                <template x-for="check in secondaryChecks" :key="check.keyword">
+                    <li data-secondary :data-status="secondaryTone(check)" :data-id="check.id">
+                        <span class="seo-panel__icon" :class="'is-' + secondaryTone(check)" aria-hidden="true" x-text="{ good: '✓', ok: '!', bad: '×' }[secondaryTone(check)]"></span>
+                        <div>
+                            <strong dir="{{ $dir }}" x-text="check.keyword"></strong>
+                            <span class="seo-panel__sr" x-text="labels.status[secondaryTone(check)] + ': '"></span><small x-text="labels.secondary_checks[check.id]"></small>
+                            <template x-if="owners[check.keyword]">
+                                <small class="seo-panel__owner">{{ __('seo-panel::panel.secondary_owner') }} <a :href="owners[check.keyword].url" target="_blank" rel="noopener" dir="{{ $dir }}" x-text="owners[check.keyword].title"></a></small>
+                            </template>
+                        </div>
+                        <button type="button" class="seo-panel__remove" x-on:click="removeSecondary(check.keyword)" :aria-label="labels.remove + ': ' + check.keyword">×</button>
+                    </li>
+                </template>
+            </ul>
+            <p class="seo-panel__note">{{ __('seo-panel::panel.secondary_note') }}</p>
+        </div>
+    @endif
 
     <div class="seo-panel__block">
         <div class="seo-panel__row">

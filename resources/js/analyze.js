@@ -17,6 +17,9 @@ const isInternal = (href, host) => {
     return new RegExp(`^(https?:)?//(www\\.)?${host.replace(/^www\./, '').replace(/\./g, '\\.')}(/|:|\\?|#|$)`, 'i').test(href)
 }
 
+const headingsOf = (html) => [...html.matchAll(/<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/gi)].map((m) => toText(m[1]))
+const includesAll = (list, words) => words.length > 0 && words.every((w) => list.includes(w))
+
 /**
  * @returns {{score: number, checks: {id: string, status: 'good'|'ok'|'bad', n: number|string}[]}}
  */
@@ -38,17 +41,14 @@ export const analyze = ({ keyword, title, slug, description, html, host, conflic
         checks.push({ id, status: value === 1 ? 'good' : value > 0 ? 'ok' : 'bad', n })
     }
     const has = (value) => findPhrase(tokens(value), kw).count > 0
-    const hasAllWords = (value) => {
-        const t = tokens(value)
-        return kw.length > 0 && kw.every((k) => t.includes(k))
-    }
+    const hasAllWords = (value) => includesAll(tokens(value), kw)
     const phraseValue = (value) => (has(value) ? 1 : hasAllWords(value) ? 0.5 : 0)
 
     if (kw.length) {
         const inTitle = findPhrase(tokens(title), kw)
         const count = findPhrase(body, kw).count
         const density = body.length ? (count * kw.length * 100) / body.length : 0
-        const headings = [...html.matchAll(/<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/gi)].map((m) => toText(m[1]))
+        const headings = headingsOf(html)
 
         add('kw_title', 15, phraseValue(title))
         add('kw_title_start', 5, inTitle.first < 0 ? 0 : inTitle.first <= 2 ? 1 : 0.5)
@@ -78,4 +78,25 @@ export const analyze = ({ keyword, title, slug, description, html, host, conflic
     add(images.length ? 'image_alt' : 'images', 5, !images.length ? 0 : missing ? 0.5 : 1, images.length ? missing : 0)
 
     return { score: Math.round(score), checks }
+}
+
+/**
+ * Lighter checks that never change the score.
+ * @returns {{keyword: string, id: string, status: 'good'|'ok'|'bad'}[]}
+ */
+export const analyzeSecondary = ({ keywords, primary, html }) => {
+    const main = tokens(primary).join(' ')
+    const body = tokens(toText(html ?? ''))
+    const headings = headingsOf(html ?? '').map(tokens)
+
+    return keywords.map((keyword) => {
+        const kw = tokens(keyword)
+        const result = (id, status) => ({ keyword, id, status })
+        if (kw.join(' ') === main) return result('same_as_primary', 'bad')
+        if (headings.some((h) => findPhrase(h, kw).count)) return result('in_heading', 'good')
+        if (findPhrase(body, kw).count) return result('in_content', 'good')
+        // Words must be close enough to belong together, not anywhere in a long article
+        const near = body.some((_, i) => includesAll(body.slice(i, i + kw.length + 4), kw))
+        return near ? result('split', 'ok') : result('missing', 'bad')
+    })
 }

@@ -111,12 +111,44 @@ class SeoPanelTest extends TestCase
 
         Livewire::test(Editor::class, ['post' => $post])
             ->assertSee('seo-panel-ar', false)->assertSee('seo-panel-en', false)
-            ->assertSet('focusKeywords', ['ar' => 'كلمة'])
+            ->assertSet('focusKeywords', ['ar' => 'كلمة', 'en' => ''])->assertSet('secondaryKeywords', ['ar' => [], 'en' => []])
+            ->set('secondaryKeywords.en', ['dryer technician', 'Dryer-Repair', '', 'dryer technician'])
             ->set('focusKeywords.en', 'dryer repair')->set('focusKeywords.ar', '')
             ->call('save');
 
         $this->assertSame('dryer repair', $post->focusKeyword('en'));
+        // The primary keyword's own variant, empty values and repeats are dropped
+        $this->assertSame(['dryer technician'], $post->secondaryKeywords('en'));
         $this->assertNull($post->focusKeyword('ar'));
+    }
+
+    public function test_secondary_keywords_are_limited_kept_and_removed_with_the_primary(): void
+    {
+        $post = Post::create(['ar_title' => 'x']);
+        $post->setFocusKeyword('en', 'main', ['a1', 'b1', 'c1', 'd1', 'e1', ['bad']]);
+        $this->assertSame(['a1', 'b1', 'c1', 'd1'], $post->secondaryKeywords('en'));
+        $post->setFocusKeyword('en', 'new main');
+        $this->assertSame(['a1', 'b1', 'c1', 'd1'], $post->secondaryKeywords('en'));
+        $post->setFocusKeyword('en', 'new main', []);
+        $this->assertSame([], $post->secondaryKeywords('en'));
+        $post->setFocusKeyword('en', '', ['a1']);
+        $this->assertSame(0, FocusKeyword::count());
+    }
+
+    public function test_secondary_conflicts_find_the_page_that_owns_the_keyword(): void
+    {
+        $current = Post::create(['ar_title' => 'الحالي']);
+        $current->setFocusKeyword('ar', 'فني غسالات');
+        Post::create(['ar_title' => 'مالك الكلمة', 'ar_slug' => 'مالك'])->setFocusKeyword('ar', 'أسعار الغسالات بالكويت');
+        Post::create(['ar_title' => 'مسودة', 'is_published' => false])->setFocusKeyword('ar', 'ضمان القطع');
+        $service = Service::create(['id' => '0193f1aa-0000-7000-8000-000000000003', 'title' => json_encode(['ar' => 'خدمة']), 'slug' => json_encode(['ar' => 'خدمة'])]);
+        $service->setFocusKeyword('ar', 'صيانة غسالات');
+
+        $found = ConflictFinder::primaryOwners('ar', ['اسعار غسالات في الكويت', 'ضمان القطع', 'فني الغسالات', 'صيانة الغسالات'], $current->getMorphClass(), $current->id);
+
+        $this->assertSame(['اسعار غسالات في الكويت', 'صيانة الغسالات'], array_keys($found));
+        $this->assertSame('مالك الكلمة', $found['اسعار غسالات في الكويت']['title']);
+        $this->assertSame([], ConflictFinder::primaryOwners('xx', ['a']));
     }
 
     public function test_inlined_script_cannot_break_out_of_its_tag(): void

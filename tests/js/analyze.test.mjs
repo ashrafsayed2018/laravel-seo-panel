@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { analyze } from '../../resources/js/analyze.js'
+import { analyze, analyzeSecondary } from '../../resources/js/analyze.js'
 import { tokens } from '../../resources/js/normalize.js'
 
 const cases = JSON.parse(readFileSync(new URL('../fixtures/keyword-normalization.json', import.meta.url)))
@@ -37,3 +37,13 @@ test('external, phone and look-alike links are not internal', () => {
     assert.equal(r.checks.find((c) => c.id === 'internal_links').n, 0)
 })
 test('empty alt text is counted', () => assert.equal(analyze({ ...base, html: "<img src='a' alt=''><img src='b' alt='x'>" }).checks.find((c) => c.id === 'image_alt').n, 1))
+
+test('secondary keywords report where they are used and never touch the score', () => {
+    const html = `<h2>أسعار تصليح الغسالات</h2><p>فني غسّالات بالكويت يصلك. صيانة سريعة لكل غسالات البيت.</p>`
+    const list = analyzeSecondary({ keywords: ['أسعار تصليح غسالات', 'فني غسالات الكويت', 'صيانة غسالات', 'ضمان القطع', 'تصليح الغسالات في الكويت'], primary: base.keyword, html })
+    assert.deepEqual(list.map((c) => c.id), ['in_heading', 'in_content', 'split', 'missing', 'same_as_primary'])
+})
+test('words far apart in a long article do not count as a secondary keyword', () => {
+    const html = `<p>صيانة ${filler} غسالات</p>`
+    assert.equal(analyzeSecondary({ keywords: ['صيانة غسالات'], primary: 'x', html })[0].id, 'missing')
+})
