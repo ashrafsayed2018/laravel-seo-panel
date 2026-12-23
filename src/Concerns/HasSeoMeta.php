@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Concerns;
 
 use Ashraf\SeoPanel\Models\SeoMeta;
 use Ashraf\SeoPanel\Models\SeoRedirect;
+use Ashraf\SeoPanel\Support\SlugChange;
 use Ashraf\SeoPanel\Support\Source;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
@@ -13,7 +14,12 @@ trait HasSeoMeta
     public static function bootHasSeoMeta(): void
     {
         static::created(fn (self $model) => $model->syncSeoRedirects());
-        static::updated(fn (self $model) => $model->syncSeoRedirects());
+        static::updated(function (self $model) {
+            $model->syncSeoRedirects();
+            if (! SlugChange::hasKeywordTrait($model)) {
+                SlugChange::announce($model);
+            }
+        });
 
         static::deleted(function (self $model) {
             if (method_exists($model, 'isForceDeleting') && ! $model->isForceDeleting()) {

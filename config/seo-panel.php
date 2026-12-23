@@ -75,7 +75,15 @@ return [
     'meta' => false,
 
     // 301 old addresses after a slug changes. The model needs HasSeoMeta and a 'url' in its source.
+    // Keep this off when your app has its own redirects: listen to the SeoSlugChanged event instead.
     'redirects' => false,
+
+    // Counts missing pages (404) for the <livewire:seo-panel.not-found /> screen
+    'not_found' => [
+        'enabled' => false,
+        'max' => 1000, // rows kept; the least visited are removed first
+        'ignore' => ['#\.(php|env|git|map|sql|zip|bak|asp|aspx|jsp|cgi)\b#i', '#^/(wp-|\.)#i'],
+    ],
 
     // <x-seo-head /> texts. Each can be one value or one per language: ['ar' => '...', 'en' => '...'].
     'head' => [

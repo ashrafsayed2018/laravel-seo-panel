@@ -6,6 +6,7 @@ use Ashraf\SeoPanel\Models\FocusKeyword;
 use Ashraf\SeoPanel\Models\SeoScoreRecord;
 use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\SeoScore;
+use Ashraf\SeoPanel\Support\SlugChange;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /** Add to every model that has an SEO panel. */
@@ -13,6 +14,8 @@ trait HasFocusKeywords
 {
     public static function bootHasFocusKeywords(): void
     {
+        static::updated(fn (self $model) => SlugChange::announce($model));
+
         static::deleted(function (self $model) {
             // Soft-deleted models keep their keywords in case they are restored
             if (! method_exists($model, 'isForceDeleting') || $model->isForceDeleting()) {

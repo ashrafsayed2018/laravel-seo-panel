@@ -3,7 +3,7 @@
 namespace Ashraf\SeoPanel;
 
 use Ashraf\SeoPanel\Console\RescoreCommand;
-use Ashraf\SeoPanel\Http\Middleware\RedirectOldAddresses;
+use Ashraf\SeoPanel\Http\Middleware\HandleMissingPages;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
@@ -32,10 +32,10 @@ class SeoPanelServiceProvider extends ServiceProvider
         // <x-seo-head :model="$article" />
         Blade::component('seo-panel::components.head', 'seo-head');
 
-        // Does nothing unless seo-panel.redirects is true
+        // Does nothing unless seo-panel.redirects or seo-panel.not_found.enabled is true
         $kernel = $this->app->make(Kernel::class);
         if (method_exists($kernel, 'pushMiddleware')) {
-            $kernel->pushMiddleware(RedirectOldAddresses::class);
+            $kernel->pushMiddleware(HandleMissingPages::class);
         }
 
         if ($this->app->runningInConsole()) {
