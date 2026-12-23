@@ -286,7 +286,7 @@ Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
 **Performance**
 - Scoring runs in the browser and sends no request.
-- The CSS and JavaScript total about 30 KB before compression and are included once per page.
+- The CSS and JavaScript total about 27 KB before compression and are included once per page.
 - Each duplicate search reads the key, title and slug of every row that matches the source's conditions. This suits sites with hundreds or a few thousand pages. Larger sites need an indexed search.
 
 **Security**
