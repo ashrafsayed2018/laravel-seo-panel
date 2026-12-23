@@ -3,6 +3,7 @@
 namespace Ashraf\SeoPanel\Livewire;
 
 use Ashraf\SeoPanel\Models\SeoMeta;
+use Ashraf\SeoPanel\Support\ScoreTooLow;
 use Ashraf\SeoPanel\Support\Source;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -66,14 +67,14 @@ class BulkEditor extends Component
                 $required = (int) config('seo-panel.score_required', 90);
 
                 if (config('seo-panel.bulk_enforces_score', true) && $source->isPublic($model->getAttributes()) && $before >= $required && $after < $required) {
-                    throw new \DomainException(__('seo-panel::panel.screens.score_drop', ['score' => $after, 'min' => $required]));
+                    throw new ScoreTooLow(__('seo-panel::panel.screens.score_drop', ['score' => $after, 'min' => $required]));
                 }
 
                 $model->storeSeoScores();
 
                 return $after;
             });
-        } catch (\DomainException $e) {
+        } catch (ScoreTooLow $e) {
             $this->addError("rows.{$id}", $e->getMessage());
         } catch (\Illuminate\Database\QueryException $e) {
             // e.g. longer than the column
@@ -91,7 +92,7 @@ class BulkEditor extends Component
         return view('seo-panel::livewire.bulk-editor', [
             'sources' => collect(config('seo-panel.sources', []))->filter(fn ($config) => method_exists($config['model'], 'setFocusKeyword'))
                 ->map(fn ($config) => class_basename($config['model']))->all(),
-            'pages' => collect($ids)->filter(fn ($id) => isset($models[$id]))->mapWithKeys(fn ($id) => [$id => [
+            'items' => collect($ids)->filter(fn ($id) => isset($models[$id]))->mapWithKeys(fn ($id) => [$id => [
                 'title' => $source->value($models[$id]->getAttributes(), 'title', $this->locale()),
                 'url' => $source->url($this->locale(), $source->value($models[$id]->getAttributes(), 'slug', $this->locale())),
                 'public' => $source->isPublic($models[$id]->getAttributes()),
@@ -126,7 +127,10 @@ class BulkEditor extends Component
         $locale = $this->locale();
         $title = $source->column('title', $locale);
         $query = $source->config['model']::query()->with(array_filter(['focusKeywords', $this->hasMeta($source) ? 'seoMeta' : null]))
-            ->when(trim($this->search) !== '', fn (Builder $query) => $query->where($title, 'like', '%'.addcslashes(trim($this->search), '%_\\').'%'));
+            ->when(trim($this->search) !== '', fn (Builder $query) => $query->whereRaw(
+                $query->getQuery()->getGrammar()->wrap($title)." like ? escape '!'",
+                ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($this->search)).'%'],
+            ));
 
         $this->lastPage = max(1, (int) ceil((clone $query)->count() / self::SIZE));
         $this->page = min(max(1, $this->page), $this->lastPage);

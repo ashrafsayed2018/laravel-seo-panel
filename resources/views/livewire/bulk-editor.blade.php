@@ -13,11 +13,11 @@
     </div>
     <p class="seo-screen__note">{{ $t('bulk_note') }}</p>
 
-    @forelse($pages as $id => $page)
+    @forelse($items as $id => $item)
         <form wire:key="bulk-{{ $source }}-{{ $locale }}-{{ $id }}" wire:submit="save(@js($id))" class="seo-screen__row">
             <div class="seo-screen__head">
-                <a href="{{ $page['url'] }}" target="_blank" rel="noopener" dir="auto">{{ $page['title'] !== '' ? $page['title'] : '#'.$id }}</a>
-                @unless($page['public'])<small>{{ $t('draft') }}</small>@endunless
+                <a href="{{ $item['url'] }}" target="_blank" rel="noopener" dir="auto">{{ $item['title'] !== '' ? $item['title'] : '#'.$id }}</a>
+                @unless($item['public'])<small>{{ $t('draft') }}</small>@endunless
                 @isset($saved[$id])<span class="seo-score {{ $saved[$id] >= $good ? 'is-good' : 'is-bad' }}" dir="ltr">{{ $saved[$id] }}%</span><small role="status">{{ $t('saved') }}</small>@endisset
             </div>
             <label>{{ __('seo-panel::panel.focus_keyword') }}<input type="text" wire:model="rows.{{ $id }}.keyword" maxlength="120" dir="auto"></label>

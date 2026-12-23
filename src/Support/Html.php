@@ -2,6 +2,7 @@
 
 namespace Ashraf\SeoPanel\Support;
 
+use Ashraf\SeoPanel\Models\SeoRedirect;
 use Illuminate\Support\Facades\Storage;
 
 /** Reads article HTML the same way as resources/js/analyze.js. */
@@ -102,7 +103,7 @@ class Html
         $path = (string) parse_url(preg_replace('/[?#].*$/s', '', $href), PHP_URL_PATH);
         $base = rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/');
 
-        return \Ashraf\SeoPanel\Models\SeoRedirect::normalize($base !== '' && str_starts_with($path, $base.'/') ? substr($path, strlen($base)) : $path);
+        return SeoRedirect::normalize($base !== '' && str_starts_with($path, $base.'/') ? substr($path, strlen($base)) : $path);
     }
 
     /** Arabic addresses can be written encoded or decoded. */

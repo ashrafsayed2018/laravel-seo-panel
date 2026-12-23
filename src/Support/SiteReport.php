@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Support;
 
 use Ashraf\SeoPanel\Models\FocusKeyword;
 use Ashraf\SeoPanel\Models\SeoMeta;
+use Ashraf\SeoPanel\Models\SeoRedirect;
 use Ashraf\SeoPanel\Models\SeoScoreRecord;
 use Ashraf\SeoPanel\Models\SeoSearchStat;
 use Illuminate\Support\Collection;
@@ -20,7 +21,7 @@ class SiteReport
         foreach (config('seo-panel.sources', []) as $config) {
             $source = new Source($config);
             $where = ['model_type' => (new $config['model'])->getMorphClass(), 'locale' => $locale];
-            $scores = SeoScoreRecord::where($where)->get()->keyBy('model_id');
+            $scores = SeoScoreRecord::where($where)->where('ruleset', (int) config('seo-panel.ruleset', 1))->get()->keyBy('model_id');
             $keywords = FocusKeyword::where($where)->pluck('keyword', 'model_id');
             $hidden = SeoMeta::where($where)->where('noindex', true)->pluck('noindex', 'model_id');
 
@@ -30,7 +31,7 @@ class SiteReport
                 }
 
                 $path = $source->path($locale, $row['slug']);
-                $stat = $path !== null ? $stats->get(hash('sha256', \Ashraf\SeoPanel\Models\SeoRedirect::normalize($path))) : null;
+                $stat = $path !== null ? $stats->get(hash('sha256', SeoRedirect::normalize($path))) : null;
                 $score = $scores->get($id);
 
                 $pages->push([

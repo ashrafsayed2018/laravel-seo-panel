@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 class RescoreCommand extends Command
 {
     protected $signature = 'seo-panel:rescore
-        {--ruleset= : Ruleset to score with. Defaults to seo-panel.ruleset}
+        {--ruleset= : Try another ruleset without saving. Defaults to seo-panel.ruleset}
         {--dry-run : Only report, save nothing}';
 
     protected $description = 'Score every page again and report published pages that would fall below the required score';
@@ -26,6 +26,8 @@ class RescoreCommand extends Command
             return self::FAILURE;
         }
 
+        // Scores of a ruleset that is not in use would be wrong in lists, so trying one saves nothing
+        $save = ! $this->option('dry-run') && $ruleset === $current;
         $required = (int) config('seo-panel.score_required', 90);
         $pages = 0;
         $drops = [];
@@ -40,7 +42,7 @@ class RescoreCommand extends Command
 
             $with = array_filter(['focusKeywords', 'seoMeta'], fn ($relation) => method_exists($class, $relation));
 
-            $class::query()->with($with)->chunkById(100, function ($models) use ($source, $current, $ruleset, $required, &$pages, &$drops) {
+            $class::query()->with($with)->chunkById(100, function ($models) use ($source, $current, $ruleset, $required, $save, &$pages, &$drops) {
                 foreach ($models as $model) {
                     $pages++;
                     $public = $source->isPublic($model->getAttributes());
@@ -54,7 +56,7 @@ class RescoreCommand extends Command
                             $drops[$model::class.$model->getKey()][] = [$source->value($model->getAttributes(), 'title', $locale), $locale, $before['score'], $new['score']];
                         }
 
-                        if (! $this->option('dry-run')) {
+                        if ($save) {
                             $model->storeSeoScore($locale, $new, $ruleset);
                         }
                     }
@@ -62,7 +64,7 @@ class RescoreCommand extends Command
             });
         }
 
-        $this->info("Scored {$pages} pages with ruleset {$ruleset}.".($this->option('dry-run') ? ' Nothing was saved.' : ''));
+        $this->info("Scored {$pages} pages with ruleset {$ruleset}.".($save ? '' : ' Nothing was saved.'));
 
         if ($ruleset !== $current) {
             $count = count($drops);

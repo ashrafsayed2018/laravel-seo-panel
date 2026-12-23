@@ -53,6 +53,7 @@ trait HasFocusKeywords
     public function setFocusKeyword(string $locale, ?string $keyword, ?array $secondary = null): void
     {
         $keyword = trim(mb_substr((string) $keyword, 0, 120));
+        $this->unsetRelation('focusKeywords');
 
         if (KeywordNormalizer::key($keyword) === '') {
             $this->focusKeywords()->where('locale', $locale)->delete();

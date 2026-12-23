@@ -2,6 +2,7 @@
 
 namespace Ashraf\SeoPanel\Support;
 
+use Ashraf\SeoPanel\Models\SeoRedirect;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -85,6 +86,19 @@ class Source
         $base = rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/');
 
         return $base !== '' && str_starts_with($path, $base.'/') ? substr($path, strlen($base)) : $path;
+    }
+
+    /**
+     * Every path a link to this page can have. Many sites also open an Arabic article
+     * at the address without /ar, so such a link counts too.
+     *
+     * @return list<string>
+     */
+    public function linkPaths(string $slug): array
+    {
+        $paths = array_map(fn ($locale) => $this->path($locale, $slug), config('seo-panel.locales', []));
+
+        return array_values(array_unique(array_map(SeoRedirect::normalize(...), array_filter($paths))));
     }
 
     /** Plain column, or the JSON written by spatie/laravel-translatable. */

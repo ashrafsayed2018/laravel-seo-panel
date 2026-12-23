@@ -32,7 +32,7 @@ class LinkSuggester
             foreach (ConflictFinder::rows($source, $locale) as $id => $row) {
                 $url = $source->url($locale, $row['slug']);
                 if ($url === null || $row['title'] === '' || ($type === $exceptType && (string) $id === (string) $exceptId)
-                    || isset($linked[(string) Html::internalPath($url, (string) parse_url($url, PHP_URL_HOST))])) {
+                    || array_intersect_key($linked, array_flip($source->linkPaths($row['slug'])))) {
                     continue;
                 }
 

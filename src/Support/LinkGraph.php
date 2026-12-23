@@ -49,7 +49,7 @@ class LinkGraph
                     $title = $source->value($row, 'title', $locale);
                     if ($url !== null && $title !== '' && ! isset($hidden["{$id}|{$locale}"])) {
                         $pages[] = [
-                            'path' => Html::internalPath($url, (string) parse_url($url, PHP_URL_HOST)), 'from' => "{$type}|{$id}",
+                            'paths' => $source->linkPaths($source->value($row, 'slug', $locale)), 'from' => "{$type}|{$id}",
                             'model' => $config['model'], 'id' => $id, 'locale' => $locale, 'title' => $title, 'url' => $url,
                         ];
                     }
@@ -58,8 +58,8 @@ class LinkGraph
         }
 
         // A link from the page itself does not count
-        $orphans = array_filter($pages, fn ($page) => ! array_diff_key($linked[$page['path']] ?? [], [$page['from'] => true]));
+        $orphans = array_filter($pages, fn ($page) => ! array_diff_key(array_merge(...array_map(fn ($path) => $linked[$path] ?? [], $page['paths'])), [$page['from'] => true]));
 
-        return array_values(array_map(fn ($page) => array_diff_key($page, ['path' => 0, 'from' => 0]), $orphans));
+        return array_values(array_map(fn ($page) => array_diff_key($page, ['paths' => 0, 'from' => 0]), $orphans));
     }
 }
