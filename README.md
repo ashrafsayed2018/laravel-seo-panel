@@ -20,7 +20,7 @@ Add the repository to the app's `composer.json`:
 
 ```json
 "repositories": [
-    { "type": "vcs", "url": "git@github.com:ashrafsayed2018/laravel-seo-panel.git" }
+    { "type": "vcs", "url": "https://github.com/ashrafsayed2018/laravel-seo-panel" }
 ]
 ```
 
@@ -33,7 +33,7 @@ Without GitHub, copy the package into the app and use this entry instead:
 Then run (for the path version, use `ashraf/laravel-seo-panel:@dev`):
 
 ```bash
-composer require ashraf/laravel-seo-panel
+composer require ashraf/laravel-seo-panel:^1.0
 php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
