@@ -11,6 +11,9 @@ return [
     // Score colour in the panel and in <x-seo-score>: green from this score upwards, red below it
     'score_good' => 90,
 
+    // Minimum score for validateSeoScore() in your save() method, checked on the server
+    'score_required' => 90,
+
     /*
      | Livewire properties the panel reads. {locale} becomes ar / en.
      | Arrays work too: 'title' => 'title.{locale}'. Single language: 'title' => 'title'.

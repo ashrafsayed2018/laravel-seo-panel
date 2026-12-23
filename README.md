@@ -145,6 +145,25 @@ The score is calculated in the browser by the same code as the panel, from the s
 
 Eager load the keywords to avoid one query per row: `Article::with('focusKeywords')`. The `fields` config names the model's attributes here, so it must match both your component properties and your columns, or pass `:fields` to the badge.
 
+## Require a minimum score
+
+Stop a page from being saved until its score is high enough. The score is calculated again on the server, so the rule cannot be skipped from the browser:
+
+```php
+public function save()
+{
+    $this->validate();
+
+    if ($this->is_published) {           // drafts can be saved at any score
+        $this->validateSeoScore();       // every language, at least score_required (90)
+    }
+
+    // ... save
+}
+```
+
+`validateSeoScore(80, ['ar'])` sets another minimum or checks only some languages. When the score is too low, the save stops and a message appears under that language's panel.
+
 ## Different field names
 
 The panel reads your Livewire properties. The defaults are `ar_title`, `ar_slug`, `ar_meta_description` and `ar_content` (and `en_...`). Change them in `fields`:
@@ -180,3 +199,5 @@ npm install && npm test && npm run build   # after changing resources/js
 ```
 
 `src/Support/KeywordNormalizer.php` and `resources/js/normalize.js` must stay identical in behaviour. Both are tested against `tests/fixtures/keyword-normalization.json`.
+
+The same goes for `src/Support/SeoScore.php` and `analyze()` in `resources/js/analyze.js`, tested against `tests/fixtures/score-cases.json`. When you change a check, change both and update the expected scores.

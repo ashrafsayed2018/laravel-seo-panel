@@ -22,6 +22,7 @@ return [
     'no_keyword' => 'Enter a focus keyword to run every check.',
     'score_label' => 'SEO score for',
     'score_no_keyword' => 'No focus keyword yet',
+    'score_required' => 'The :language SEO score is :score%. It must be at least :min% to publish. Fix the checks below, or untick "Is Published" to save it as a draft.',
     'preview' => 'Search result preview',
     'mobile' => 'Mobile',
     'desktop' => 'Desktop',

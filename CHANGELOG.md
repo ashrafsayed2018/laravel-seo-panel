@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 - 2026-12-23
+
+- Added `validateSeoScore()` to stop a save until every language reaches `score_required` (90 by default). The score is calculated again on the server by the new `SeoScore` class, so it cannot be skipped from the browser. The message appears under the panel.
+- Added `seoScore($locale)` to read the form's current score in PHP.
+- PHP and JavaScript scoring are tested against the same cases (`tests/fixtures/score-cases.json`).
+- No migration needed. Nothing changes until you call `validateSeoScore()`.
+
 ## 1.2.4 - 2026-12-23
 
 - The editor panel's score uses the same two colours as the list badge: green from `score_good` (90 by default) upwards, red below. Before, it was green from 80, amber from 50.

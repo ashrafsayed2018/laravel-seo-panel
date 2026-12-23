@@ -47,3 +47,10 @@ test('words far apart in a long article do not count as a secondary keyword', ()
     const html = `<p>صيانة ${filler} غسالات</p>`
     assert.equal(analyzeSecondary({ keywords: ['صيانة غسالات'], primary: 'x', html })[0].id, 'missing')
 })
+
+// The PHP SeoScore class is tested against the same cases
+test('scores match the shared fixtures', () => {
+    for (const c of JSON.parse(readFileSync(new URL('../fixtures/score-cases.json', import.meta.url)))) {
+        assert.equal(analyze(c.input).score, c.score, c.name)
+    }
+})

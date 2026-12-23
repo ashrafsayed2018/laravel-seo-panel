@@ -3,7 +3,9 @@
 namespace Ashraf\SeoPanel\Livewire;
 
 use Ashraf\SeoPanel\Support\ConflictFinder;
+use Ashraf\SeoPanel\Support\SeoScore;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
 /** Add to the Livewire create / edit components that show <x-seo-panel />. */
@@ -59,5 +61,48 @@ trait WithSeoPanel
     public function secondaryConflicts(string $locale, array $keywords): array
     {
         return ConflictFinder::primaryOwners($locale, $keywords, $this->seoPanelType, $this->seoPanelId);
+    }
+
+    /** The panel's score for the form as it is now, calculated on the server. */
+    public function seoScore(string $locale): int
+    {
+        $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), config('seo-panel.fields'));
+        $keyword = (string) ($this->focusKeywords[$locale] ?? '');
+
+        return SeoScore::analyze([
+            'keyword' => $keyword,
+            'title' => (string) data_get($this, $fields['title']),
+            'slug' => (string) data_get($this, $fields['slug']),
+            'description' => (string) data_get($this, $fields['description']),
+            'html' => (string) data_get($this, $fields['content']),
+            'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
+            'conflicts' => trim($keyword) !== '' ? ConflictFinder::find($locale, $keyword, $this->seoPanelType, $this->seoPanelId) : [],
+        ])['score'];
+    }
+
+    /**
+     * Stops the save with a message under each panel whose score is too low.
+     * Call it after validate(), for example only when the page is being published.
+     *
+     * @param  list<string>|null  $locales  defaults to every language in the config
+     */
+    public function validateSeoScore(?int $min = null, ?array $locales = null): void
+    {
+        $min ??= (int) config('seo-panel.score_required', 90);
+        $errors = [];
+
+        foreach ($locales ?? config('seo-panel.locales', []) as $locale) {
+            if (($score = $this->seoScore($locale)) < $min) {
+                $errors["seoScore.{$locale}"] = __('seo-panel::panel.score_required', [
+                    'language' => __("seo-panel::panel.languages.{$locale}"),
+                    'score' => $score,
+                    'min' => $min,
+                ]);
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 }

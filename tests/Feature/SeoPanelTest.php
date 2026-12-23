@@ -64,6 +64,31 @@ class SeoPanelTest extends TestCase
         }
     }
 
+    public function test_php_and_js_give_the_same_score(): void
+    {
+        foreach (json_decode(file_get_contents(__DIR__.'/../fixtures/score-cases.json'), true) as $case) {
+            $this->assertSame($case['score'], \Ashraf\SeoPanel\Support\SeoScore::analyze($case['input'])['score'], $case['name']);
+        }
+    }
+
+    public function test_low_score_blocks_the_save_on_the_server_and_shows_why(): void
+    {
+        $good = json_decode(file_get_contents(__DIR__.'/../fixtures/score-cases.json'), true)[0]['input'];
+
+        Livewire::test(Publisher::class)
+            ->set('ar_title', $good['title'])->set('ar_slug', $good['slug'])
+            ->set('ar_meta_description', $good['description'])->set('ar_content', '<p>قصير</p>')
+            ->set('focusKeywords.ar', $good['keyword'])
+            ->call('save')
+            ->assertHasErrors('seoScore.ar')->assertSet('saved', false)
+            ->assertSee('data-seo-score-error="ar"', false)
+            // A complete page passes, and the message goes away
+            ->set('ar_content', $good['html'])
+            ->call('save')
+            ->assertHasNoErrors()->assertSet('saved', true)
+            ->assertDontSee('data-seo-score-error', false);
+    }
+
     public function test_keywords_are_saved_updated_cleared_and_deleted_with_the_model(): void
     {
         $post = Post::create(['ar_title' => 'x']);
@@ -253,5 +278,31 @@ class Editor extends Component
     public function render(): string
     {
         return '<div><x-seo-panel locale="ar" /><x-seo-panel locale="en" /></div>';
+    }
+}
+
+class Publisher extends Component
+{
+    use WithSeoPanel;
+
+    public string $ar_title = '';
+
+    public string $ar_slug = '';
+
+    public string $ar_meta_description = '';
+
+    public string $ar_content = '';
+
+    public bool $saved = false;
+
+    public function save(): void
+    {
+        $this->validateSeoScore(90, ['ar']);
+        $this->saved = true;
+    }
+
+    public function render(): string
+    {
+        return '<div><x-seo-panel locale="ar" /></div>';
     }
 }
