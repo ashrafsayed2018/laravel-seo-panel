@@ -7,11 +7,16 @@ use Ashraf\SeoPanel\Console\SearchConsoleCommand;
 use Ashraf\SeoPanel\Contracts\SearchConsole;
 use Ashraf\SeoPanel\Contracts\WritingAssistant;
 use Ashraf\SeoPanel\Http\Middleware\HandleMissingPages;
+use Ashraf\SeoPanel\Livewire\BulkEditor;
+use Ashraf\SeoPanel\Livewire\Dashboard;
+use Ashraf\SeoPanel\Livewire\NotFoundLog;
+use Ashraf\SeoPanel\Livewire\OrphanPages;
 use Ashraf\SeoPanel\Services\ClaudeAssistant;
 use Ashraf\SeoPanel\Services\GoogleSearchConsole;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class SeoPanelServiceProvider extends ServiceProvider
 {
@@ -43,6 +48,12 @@ class SeoPanelServiceProvider extends ServiceProvider
         Blade::component('seo-panel::components.schema', 'seo-schema');
         // <x-seo-sitemap-images :model="$article" locale="ar" />
         Blade::component('seo-panel::components.sitemap-images', 'seo-sitemap-images');
+
+        // Screens to place on the app's own admin pages. Closed until the "seo-panel" gate allows them.
+        Livewire::component('seo-panel.dashboard', Dashboard::class);
+        Livewire::component('seo-panel.bulk-editor', BulkEditor::class);
+        Livewire::component('seo-panel.not-found', NotFoundLog::class);
+        Livewire::component('seo-panel.orphans', OrphanPages::class);
 
         // Does nothing unless seo-panel.redirects or seo-panel.not_found.enabled is true
         $kernel = $this->app->make(Kernel::class);

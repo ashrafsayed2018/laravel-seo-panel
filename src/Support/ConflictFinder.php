@@ -142,4 +142,10 @@ class ConflictFinder
                 ]])->all();
         })();
     }
+
+    /** After a page is saved or deleted in this request. */
+    public static function forgetRows(): void
+    {
+        app('seo-panel.rows')->exchangeArray([]);
+    }
 }

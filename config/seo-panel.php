@@ -14,6 +14,9 @@ return [
     // Minimum score for validateSeoScore() in your save() method, checked on the server
     'score_required' => 90,
 
+    // The bulk editor refuses a change that takes a published page below score_required
+    'bulk_enforces_score' => true,
+
     /*
      | 1: the 13 original checks. The newer checks are shown as tips and never change the score.
      | 2: also scores headings, long sections, link texts, keyword in alt text and repeated phrases.
@@ -49,8 +52,9 @@ return [
      |                'exact' only when the title is the keyword.
      | url          : one pattern, or one per language.
      | label        : 'title' or 'service' (texts in the language files).
+     | edit         : address of the edit page for the dashboard, e.g. '/admin/articles/{id}/edit'.
      |
-     | Only for <x-seo-head />:
+     | For <x-seo-head />, the bulk editor, the sitemap helpers and links between pages:
      | description, content, image : columns. content is used when description is empty.
      | type         : Open Graph type, 'website' when missing.
      |

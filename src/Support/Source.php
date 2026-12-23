@@ -40,6 +40,17 @@ class Source
         return $column === null ? '' : self::localized($attributes[$column] ?? '', $locale);
     }
 
+    /** Sets one language of a field. Does not save. */
+    public function write(Model $model, string $field, string $locale, string $value): void
+    {
+        $column = $this->column($field, $locale);
+
+        // spatie/laravel-translatable keeps the other languages in the same column
+        method_exists($model, 'isTranslatableAttribute') && $model->isTranslatableAttribute($column)
+            ? $model->setTranslation($column, $locale, $value)
+            : $model->setAttribute($column, $value);
+    }
+
     /** Whether the raw values meet the 'where' conditions, so the page is public. */
     public function isPublic(array $attributes): bool
     {

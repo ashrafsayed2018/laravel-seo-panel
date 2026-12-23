@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Concerns;
 
 use Ashraf\SeoPanel\Models\FocusKeyword;
 use Ashraf\SeoPanel\Models\SeoScoreRecord;
+use Ashraf\SeoPanel\Support\ConflictFinder;
 use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\SeoScore;
 use Ashraf\SeoPanel\Support\SlugChange;
@@ -15,8 +16,11 @@ trait HasFocusKeywords
     public static function bootHasFocusKeywords(): void
     {
         static::updated(fn (self $model) => SlugChange::announce($model));
+        static::saved(fn () => ConflictFinder::forgetRows());
 
         static::deleted(function (self $model) {
+            ConflictFinder::forgetRows();
+
             // Soft-deleted models keep their keywords in case they are restored
             if (! method_exists($model, 'isForceDeleting') || $model->isForceDeleting()) {
                 $model->focusKeywords()->delete();
