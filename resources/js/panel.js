@@ -3,7 +3,8 @@ import { tokens } from './normalize.js'
 
 const ORDER = { bad: 0, ok: 1, good: 2 }
 
-const toneOf = (score) => (score >= 80 ? 'good' : score >= 50 ? 'ok' : 'bad')
+// Panel and list badge share one rule: green from `good` (config score_good) upwards, red below
+const toneOf = (score, good = 90) => (score >= good ? 'good' : 'bad')
 
 let context
 const textWidth = (text) => {
@@ -30,7 +31,7 @@ const register = () => {
     if (window.__ashrafSeoPanel) return
     window.__ashrafSeoPanel = true
 
-    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max }) => ({
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, good = 90 }) => ({
         rtl,
         labels,
         device: 'mobile',
@@ -123,7 +124,7 @@ const register = () => {
         },
 
         get tone() {
-            return toneOf(this.score)
+            return toneOf(this.score, good)
         },
         message(check) {
             return (this.labels.checks[check.id]?.[check.status] ?? check.id).replace(':n', check.n)
@@ -150,7 +151,7 @@ const register = () => {
             this.score = analyze(input).score
         },
         get tone() {
-            return this.score === null ? 'none' : this.score >= good ? 'good' : 'bad'
+            return this.score === null ? 'none' : toneOf(this.score, good)
         },
     }))
 }

@@ -11,6 +11,7 @@
         'fields' => array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields')),
         'labels' => __('seo-panel::panel'),
         'max' => (int) config('seo-panel.max_secondary', 4),
+        'good' => (int) config('seo-panel.score_good', 90),
     ];
 @endphp
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4 - 2026-12-23
+
+- The editor panel's score uses the same two colours as the list badge: green from `score_good` (90 by default) upwards, red below. Before, it was green from 80, amber from 50.
+
 ## 1.2.3 - 2026-12-23
 
 - `<x-seo-score>` uses two colours: green from 90% upwards, red below. Change the limit with the new `score_good` setting. The editor panel keeps its three colours.

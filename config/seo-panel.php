@@ -8,7 +8,7 @@ return [
     // Secondary keywords allowed per article and language. 0 hides the field.
     'max_secondary' => 4,
 
-    // <x-seo-score> in lists: green from this score upwards, red below it
+    // Score colour in the panel and in <x-seo-score>: green from this score upwards, red below it
     'score_good' => 90,
 
     /*
