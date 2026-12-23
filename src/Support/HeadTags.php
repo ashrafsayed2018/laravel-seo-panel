@@ -3,7 +3,6 @@
 namespace Ashraf\SeoPanel\Support;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /** Values printed by <x-seo-head />. Anything passed to the component wins over the model. */
@@ -16,6 +15,12 @@ class HeadTags
     public string $canonical;
 
     public bool $noindex;
+
+    public string $robots;
+
+    public string $ogTitle;
+
+    public string $ogDescription;
 
     public ?string $image;
 
@@ -55,14 +60,20 @@ class HeadTags
         $this->title = $title === null && $meta?->title ? $meta->title : ($plain !== '' ? $plain.$suffix : $this->siteName);
         $this->description = self::excerpt($description ?: ($read('description') ?: $read('content')));
         $this->noindex = $noindex ?? (bool) $meta?->noindex;
-        $this->image = self::imageUrl($image ?: ($read('image') ?: (string) $this->setting('default_image')));
+        $this->image = Html::imageUrl($image ?: ($meta?->og_image ?: ($read('image') ?: (string) $this->setting('default_image'))));
+        $this->robots = match (true) {
+            $this->noindex => 'noindex, '.($meta?->nofollow ? 'nofollow' : 'follow'),
+            default => 'index, '.($meta?->nofollow ? 'nofollow' : 'follow').', max-image-preview:large',
+        };
+        $this->ogTitle = $title === null && $meta?->og_title ? $meta->og_title : $this->title;
+        $this->ogDescription = $description === null && $meta?->og_description ? $meta->og_description : $this->description;
         $this->type = $type ?: ($source->config['type'] ?? 'website');
 
         $own = $source?->url($this->locale, $read('slug')) ?? self::currentUrl();
         $this->canonical = $canonical ?: ($meta?->canonical ?: $own);
 
         // A hidden page, or one that hands its value to another page, must not claim translations
-        if ($this->noindex || self::plain($this->canonical) !== self::plain($own)) {
+        if ($this->noindex || ! Html::sameUrl($this->canonical, $own)) {
             return;
         }
 
@@ -88,12 +99,6 @@ class HeadTags
         return config("seo-panel.head.og_locales.{$this->locale}", $this->locale);
     }
 
-    /** Arabic addresses can be written encoded or decoded. */
-    private static function plain(string $url): string
-    {
-        return rtrim(rawurldecode($url), '/');
-    }
-
     /** A setting may be one text or one per language. */
     private function setting(string $key): ?string
     {
@@ -115,14 +120,5 @@ class HeadTags
         $text = html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return Str::limit(trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', $text)), 160, '...');
-    }
-
-    private static function imageUrl(string $image): ?string
-    {
-        if ($image === '') {
-            return null;
-        }
-
-        return preg_match('/^https?:\/\//i', $image) ? $image : url(Storage::disk(config('seo-panel.head.image_disk', 'public'))->url($image));
     }
 }

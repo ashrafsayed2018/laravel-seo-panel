@@ -31,6 +31,10 @@ class SeoPanelServiceProvider extends ServiceProvider
 
         // <x-seo-head :model="$article" />
         Blade::component('seo-panel::components.head', 'seo-head');
+        // <x-seo-schema :model="$article" :types="['faq', 'howto', 'service']" />
+        Blade::component('seo-panel::components.schema', 'seo-schema');
+        // <x-seo-sitemap-images :model="$article" locale="ar" />
+        Blade::component('seo-panel::components.sitemap-images', 'seo-sitemap-images');
 
         // Does nothing unless seo-panel.redirects or seo-panel.not_found.enabled is true
         $kernel = $this->app->make(Kernel::class);

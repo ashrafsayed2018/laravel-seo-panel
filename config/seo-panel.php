@@ -53,6 +53,9 @@ return [
      | Only for <x-seo-head />:
      | description, content, image : columns. content is used when description is empty.
      | type         : Open Graph type, 'website' when missing.
+     |
+     | Only for <x-seo-schema />:
+     | schema       : ['faq', 'howto', 'service'], ['faq'] when missing.
      */
     'sources' => [
         // [
@@ -93,6 +96,22 @@ return [
         'image_disk' => 'public',
         'og_locales' => ['ar' => 'ar_KW', 'en' => 'en_US'],
         'x_default' => null, // language for other visitors. null = the first of 'locales'
+    ],
+
+    /*
+     | Your business, for the 'service' and 'business' types of <x-seo-schema />. Nothing is printed
+     | without a name. Texts can be one value or one per language: ['ar' => '...', 'en' => '...'].
+     */
+    'business' => [
+        'type' => 'LocalBusiness', // or a schema.org subtype, e.g. HomeAndConstructionBusiness
+        'name' => null,
+        'telephone' => null,
+        'image' => null,
+        'price_range' => null,
+        'area_served' => null, // e.g. ['Kuwait City', 'Hawally']
+        'address' => null, // e.g. ['addressLocality' => 'Hawally', 'addressCountry' => 'KW']
+        'opening_hours' => null, // e.g. ['Mo-Su 08:00-22:00']
+        'same_as' => null, // profile addresses
     ],
 
 ];

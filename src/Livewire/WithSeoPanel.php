@@ -2,6 +2,7 @@
 
 namespace Ashraf\SeoPanel\Livewire;
 
+use Ashraf\SeoPanel\Models\SeoMeta;
 use Ashraf\SeoPanel\Support\ConflictFinder;
 use Ashraf\SeoPanel\Support\SeoScore;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ trait WithSeoPanel
     /** @var array<string, list<string>> locale => keywords */
     public array $secondaryKeywords = [];
 
-    /** @var array<string, array{title: string, canonical: string, noindex: bool}> */
+    /** @var array<string, array<string, string|bool>> locale => SeoMeta::DEFAULTS */
     public array $seoMeta = [];
 
     #[Locked]
@@ -32,7 +33,7 @@ trait WithSeoPanel
         $locales = config('seo-panel.locales', []);
         $this->focusKeywords += array_fill_keys($locales, '');
         $this->secondaryKeywords += array_fill_keys($locales, []);
-        $this->seoMeta += array_fill_keys($locales, ['title' => '', 'canonical' => '', 'noindex' => false]);
+        $this->seoMeta += array_fill_keys($locales, SeoMeta::DEFAULTS);
     }
 
     /** Edit pages: call in mount(). */
@@ -43,11 +44,7 @@ trait WithSeoPanel
         $this->secondaryKeywords = $rows->mapWithKeys(fn ($row) => [$row->locale => $row->secondary ?? []])->all();
         $this->seoPanelType = $model->getMorphClass();
         if ($this->editsSeoMeta($model)) {
-            $this->seoMeta = $model->seoMeta()->get()->mapWithKeys(fn ($row) => [$row->locale => [
-                'title' => (string) $row->title,
-                'canonical' => (string) $row->canonical,
-                'noindex' => $row->noindex,
-            ]])->all();
+            $this->seoMeta = $model->seoMeta()->get()->mapWithKeys(fn ($row) => [$row->locale => $row->toForm()])->all();
         }
         $this->seoPanelId = $model->getKey();
     }

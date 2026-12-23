@@ -7,7 +7,7 @@
 @if($seo->description !== '')
 <meta name="description" content="{{ $seo->description }}">
 @endif
-<meta name="robots" content="{{ $seo->noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large' }}">
+<meta name="robots" content="{{ $seo->robots }}">
 <link rel="canonical" href="{{ $seo->canonical }}">
 @foreach($seo->alternates as $lang => $url)
 <link rel="alternate" hreflang="{{ $lang }}" href="{{ $url }}">
@@ -18,9 +18,9 @@
 <meta property="og:type" content="{{ $seo->type }}">
 <meta property="og:site_name" content="{{ $seo->siteName }}">
 <meta property="og:locale" content="{{ $seo->ogLocale() }}">
-<meta property="og:title" content="{{ $seo->title }}">
-@if($seo->description !== '')
-<meta property="og:description" content="{{ $seo->description }}">
+<meta property="og:title" content="{{ $seo->ogTitle }}">
+@if($seo->ogDescription !== '')
+<meta property="og:description" content="{{ $seo->ogDescription }}">
 @endif
 <meta property="og:url" content="{{ $seo->canonical }}">
 @if($seo->image)

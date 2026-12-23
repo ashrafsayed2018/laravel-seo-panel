@@ -50,15 +50,20 @@ trait HasSeoMeta
             : $this->seoMeta()->where('locale', $locale)->first();
     }
 
-    /** @param  array{title?: mixed, canonical?: mixed, noindex?: mixed}  $values */
+    /** @param  array<string, mixed>  $values  keys of SeoMeta::DEFAULTS. Missing keys are emptied, invalid addresses are not saved. */
     public function setSeoMeta(string $locale, array $values): void
     {
-        $title = is_string($values['title'] ?? null) ? trim(mb_substr($values['title'], 0, 255)) : '';
-        $canonical = is_string($values['canonical'] ?? null) ? trim($values['canonical']) : '';
+        $text = fn (string $key, int $max) => is_string($values[$key] ?? null) && ($value = trim(mb_substr($values[$key], 0, $max))) !== '' ? $value : null;
+        $canonical = $text('canonical', 3000);
+        $image = $text('og_image', 3000);
         $row = [
-            'title' => $title ?: null,
-            'canonical' => self::isSeoUrl($canonical) ? $canonical : null,
+            'title' => $text('title', 255),
+            'canonical' => $canonical !== null && self::isSeoUrl($canonical) ? $canonical : null,
             'noindex' => filter_var($values['noindex'] ?? false, FILTER_VALIDATE_BOOL),
+            'nofollow' => filter_var($values['nofollow'] ?? false, FILTER_VALIDATE_BOOL),
+            'og_title' => $text('og_title', 255),
+            'og_description' => $text('og_description', 500),
+            'og_image' => $image !== null && self::isSeoImage($image) ? $image : null,
         ];
 
         $this->unsetRelation('seoMeta');
@@ -78,6 +83,12 @@ trait HasSeoMeta
         return strlen($url) <= 2048
             && preg_match('/^https?:\/\/[^\s<>"\']+$/iu', $url) === 1
             && filled(parse_url($url, PHP_URL_HOST));
+    }
+
+    /** A full address, a path from the site root, or a file on the image disk. */
+    private static function isSeoImage(string $image): bool
+    {
+        return self::isSeoUrl($image) || (strlen($image) <= 2048 && preg_match('/^(?!\/\/)[^\s:<>"\'\\\\]+$/u', $image) === 1);
     }
 
     private function syncSeoRedirects(): void

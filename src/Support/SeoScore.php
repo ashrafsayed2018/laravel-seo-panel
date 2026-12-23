@@ -12,13 +12,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SeoScore
 {
-    private const HEADING = '/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/i';
-
-    private const BLOCK = '/<\/?(?:p|div|li|ul|ol|dl|dt|dd|table|tr|td|th|blockquote|figure|figcaption|section|article|pre|hr|br)\b[^>]*>/i';
-
-    /** What JavaScript calls white space */
-    private const SPACE = '[\s\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+';
-
     /**
      * What analyze() needs, read from a saved model.
      *
@@ -54,15 +47,15 @@ class SeoScore
     public static function analyze(array $input, ?int $ruleset = null): array
     {
         $weights = Checks::weights($ruleset ?? (int) config('seo-panel.ruleset', 1));
-        $title = self::trim(mb_scrub((string) ($input['title'] ?? ''), 'UTF-8'));
-        $description = self::trim(mb_scrub((string) ($input['description'] ?? ''), 'UTF-8'));
+        $title = Html::trim(mb_scrub((string) ($input['title'] ?? ''), 'UTF-8'));
+        $description = Html::trim(mb_scrub((string) ($input['description'] ?? ''), 'UTF-8'));
         $html = mb_scrub((string) ($input['html'] ?? ''), 'UTF-8');
         $host = (string) ($input['host'] ?? '');
         $conflicts = $input['conflicts'] ?? [];
 
         $kw = KeywordNormalizer::tokens($input['keyword'] ?? '');
-        $text = self::toText($html);
-        $words = self::countWords($text);
+        $text = Html::toText($html);
+        $words = Html::countWords($text);
         $checks = $tips = [];
         $score = 0.0;
 
@@ -89,7 +82,7 @@ class SeoScore
         $best = fn (array $values): float => max([0, ...array_map($phraseValue, $values)]);
 
         preg_match_all('/<img\b[^>]*>/i', $html, $images);
-        $alts = array_map(fn ($tag) => self::trim(self::attr($tag, 'alt')), $images[0]);
+        $alts = array_map(fn ($tag) => Html::trim(Html::attr($tag, 'alt')), $images[0]);
 
         if ($kw) {
             $body = KeywordNormalizer::tokens($text);
@@ -102,8 +95,8 @@ class SeoScore
             $add('kw_title_start', $inTitle['first'] < 0 ? 0 : ($inTitle['first'] <= 2 ? 1 : 0.5));
             $add('kw_description', $phraseValue($description));
             $add('kw_slug', $phraseValue(str_replace('-', ' ', (string) ($input['slug'] ?? ''))));
-            $add('kw_intro', $phraseValue(implode(' ', array_slice(self::spaces($text), 0, Checks::limit('intro_words')))));
-            $add('kw_heading', $best(array_map(self::toText(...), $headings[1])));
+            $add('kw_intro', $phraseValue(implode(' ', array_slice(Html::spaces($text), 0, Checks::limit('intro_words')))));
+            $add('kw_heading', $best(array_map(Html::toText(...), $headings[1])));
             // Long phrases weigh more words, so allow at least 3 uses before calling it stuffing
             $stuffed = $count > 3 && $density > 4;
             $add($stuffed ? 'kw_stuffing' : 'kw_usage', $stuffed || ! $count ? 0 : ($count >= 2 ? 1 : 0.5), $count);
@@ -116,8 +109,8 @@ class SeoScore
         $add('content_length', self::atLeast($words, 'content_length'), $words);
 
         preg_match_all('/<a\b[^>]*>/i', $html, $anchors);
-        $anchors = array_map(fn ($tag) => self::attr($tag, 'href'), $anchors[0]);
-        $links = count(array_filter($anchors, fn ($href) => self::isInternal($href, $host)));
+        $anchors = array_map(fn ($tag) => Html::attr($tag, 'href'), $anchors[0]);
+        $links = count(array_filter($anchors, fn ($href) => Html::isInternal($href, $host)));
         $add('internal_links', self::atLeast($links, 'internal_links'), $links);
 
         $missing = count(array_filter($alts, fn ($alt) => $alt === ''));
@@ -137,7 +130,7 @@ class SeoScore
             $add('heading_structure', $none ? 0 : ($skipped ? 0.5 : 1));
         }
 
-        $section = max(array_map(fn ($part) => self::countWords(self::toText($part)), preg_split(self::HEADING, $html)));
+        $section = max(array_map(fn ($part) => Html::countWords(Html::toText($part)), preg_split(Html::HEADING, $html)));
         $add('section_length', $words ? self::atMost($section, 'section_length') : 0, $section);
 
         if ($kw) {
@@ -146,18 +139,18 @@ class SeoScore
 
         preg_match_all('/<a\b([^>]*)>([\s\S]*?)<\/a>/i', $html, $matches, PREG_SET_ORDER);
         $vague = count(array_filter($matches, function ($m) {
-            $label = implode(' ', KeywordNormalizer::words(self::toText($m[2])));
+            $label = implode(' ', KeywordNormalizer::words(Html::toText($m[2])));
 
             return preg_match('/\shref\s*=/i', $m[1])
                 && ($label !== '' ? in_array($label, Checks::all()['generic_links'], true) : ! preg_match('/<img\b/i', $m[2]));
         }));
         $add('link_text', ! $words ? 0 : ($vague ? ($vague === 1 ? 0.5 : 0) : 1), $vague);
 
-        $external = count(array_filter($anchors, fn ($href) => preg_match('/^(https?:)?\/\//i', $href) && ! self::isInternal($href, $host)));
+        $external = count(array_filter($anchors, fn ($href) => preg_match('/^(https?:)?\/\//i', $href) && ! Html::isInternal($href, $host)));
         $add('external_links', $external ? 1 : 0.5, $external);
         $add('price_info', self::hasPrice($text) ? 1 : 0.5);
 
-        $sentences = self::sentences($html);
+        $sentences = Html::sentences($html);
         $repeated = self::mostRepeated($sentences, $kw);
         $add('repetition', ! $words || $repeated['n'] >= Checks::limit('repetition')['bad'] ? 0 : ($repeated['n'] ? 0.5 : 1), $repeated['n'], ['text' => $repeated['text']]);
 
@@ -171,9 +164,9 @@ class SeoScore
         }
 
         $percent = fn (int $n): int => self::round($n * 100 / count($sentences));
-        $long = $percent(count(array_filter($sentences, fn ($s) => self::countWords($s) > Checks::limit('sentence_words'))));
+        $long = $percent(count(array_filter($sentences, fn ($s) => Html::countWords($s) > Checks::limit('sentence_words'))));
         preg_match_all('/<p\b[^>]*>([\s\S]*?)<\/p>/i', $html, $paragraphs);
-        $paragraph = max([0, ...array_map(fn ($p) => self::countWords(self::toText($p)), $paragraphs[1])]);
+        $paragraph = max([0, ...array_map(fn ($p) => Html::countWords(Html::toText($p)), $paragraphs[1])]);
         $linked = $percent(count(array_filter($sentences, self::isTransition(...))));
 
         $score = 0.0;
@@ -191,22 +184,9 @@ class SeoScore
         return ['score' => $words >= Checks::limit('readability_from') ? self::round($score) : null, 'checks' => $checks];
     }
 
-    /** Sentences outside headings. "1.5" and "د.ك" do not end one, the end of a paragraph does. */
-    private static function sentences(string $html): array
-    {
-        $blocks = explode("\u{0001}", preg_replace([self::HEADING, self::BLOCK], "\u{0001}", self::stripCode($html)));
-        $sentences = [];
-        foreach ($blocks as $block) {
-            $text = implode(' ', self::spaces(self::decode(preg_replace('/<[^>]+>/', ' ', $block))));
-            array_push($sentences, ...preg_split('/[.!?؟]+(?= |$)/Du', $text));
-        }
-
-        return array_values(array_filter($sentences, fn ($s) => self::countWords($s) > 0));
-    }
-
     private static function hasPrice(string $text): bool
     {
-        $text = strtr(mb_strtolower(implode(' ', self::spaces($text)), 'UTF-8'), array_combine(['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'], range(0, 9)));
+        $text = strtr(mb_strtolower(implode(' ', Html::spaces($text)), 'UTF-8'), array_combine(['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'], range(0, 9)));
         $currency = implode('|', array_map(fn ($c) => preg_quote($c, '/'), Checks::all()['currencies']));
 
         return (bool) preg_match("/[0-9] ?(?:{$currency})(?!\\p{L})|(?:^|[^\\p{L}])(?:{$currency}) ?[0-9]/u", $text);
@@ -298,58 +278,5 @@ class SeoScore
         }
 
         return compact('count', 'first');
-    }
-
-    private static function decode(string $text): string
-    {
-        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    }
-
-    private static function stripCode(string $html): string
-    {
-        return preg_replace('/<(script|style)[\s\S]*?<\/\1>/i', ' ', $html);
-    }
-
-    private static function toText(string $html): string
-    {
-        return self::decode(preg_replace('/<[^>]+>/', ' ', self::stripCode($html)));
-    }
-
-    /** @return list<string> */
-    private static function spaces(string $text): array
-    {
-        return preg_split('/'.self::SPACE.'/u', $text, -1, PREG_SPLIT_NO_EMPTY);
-    }
-
-    private static function trim(string $text): string
-    {
-        return preg_replace('/^'.self::SPACE.'|'.self::SPACE.'$/Du', '', $text);
-    }
-
-    private static function countWords(string $text): int
-    {
-        return count(array_filter(self::spaces($text), fn ($w) => preg_match('/[\p{L}\p{N}]/u', $w)));
-    }
-
-    private static function attr(string $tag, string $name): string
-    {
-        if (! preg_match('/\s'.$name.'\s*=\s*("([^"]*)"|\'([^\']*)\')/i', $tag, $m)) {
-            return '';
-        }
-
-        return self::decode($m[1][0] === '"' ? $m[2] : ($m[3] ?? ''));
-    }
-
-    private static function isInternal(string $href, string $host): bool
-    {
-        if ($href === '' || preg_match('/^(#|tel:|mailto:|javascript:)/i', $href)) {
-            return false;
-        }
-        if (! preg_match('/^(https?:)?\/\//i', $href)) {
-            return true;
-        }
-        $host = preg_quote(preg_replace('/^www\./', '', $host), '/');
-
-        return (bool) preg_match('/^(https?:)?\/\/(www\.)?'.$host.'(\/|:|\?|#|$)/i', $href);
     }
 }

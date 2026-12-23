@@ -240,7 +240,7 @@ class SeoMetaTest extends TestCase
         $article = $this->article();
         Livewire::test(MetaEditor::class, ['article' => $article])
             ->assertSee('seo-panel-noindex-ar', false)
-            ->assertSet('seoMeta.en', ['title' => '', 'canonical' => '', 'noindex' => false])
+            ->assertSet('seoMeta.en', SeoMeta::DEFAULTS)
             ->set('seoMeta.en', ['title' => 'Custom', 'canonical' => '', 'noindex' => true])
             ->call('save');
         $this->assertTrue($article->seoMetaFor('en')->noindex);
