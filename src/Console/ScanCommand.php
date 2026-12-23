@@ -68,7 +68,13 @@ class ScanCommand extends Command
                 $todo[] = 'add the trait HasFocusKeywords';
             }
             if (! isset($entry['url']) && ! method_exists($class, 'seoUrl')) {
-                $todo[] = isset($entry['slug']) ? "add 'url', e.g. '/{locale}/".Str::plural(Str::kebab(class_basename($class)))."/{slug}'" : 'add public function seoUrl(string $locale): ?string, because the table has no slug';
+                $method = "add public function seoUrl(string \$locale): ?string to the model";
+                $joins = count(preg_grep('/_id$/', $columns)) > 1;
+                $todo[] = match (true) {
+                    ! isset($entry['slug']) => $method.', because the table has no slug',
+                    $joins => "add 'url' with {slug}, or, when the address comes from two other tables, {$method}",
+                    default => "add 'url', e.g. '/{locale}/".Str::plural(Str::kebab(class_basename($class)))."/{slug}'",
+                };
             }
             if (method_exists($class, 'seoUrl') && ! isset($entry['with'])) {
                 $todo[] = "seoUrl() builds the address: add 'with' => ['relation'] if it reads other tables";

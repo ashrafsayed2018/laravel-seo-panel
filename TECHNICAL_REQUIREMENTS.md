@@ -186,6 +186,13 @@ Word order matters. Singular and plural forms, and synonyms, are treated as diff
 - **FR-48** The bulk editor saves one page at a time, and undoes a change that takes a published page below `score_required`.
 - **FR-49** A failed Search Console run keeps the earlier numbers.
 
+### 4.9 Many tables
+
+- **FR-50** Read every source with its own columns: `ar_title`, `title_ar`, plain or JSON. `content` can name several.
+- **FR-51** Use the table's own SEO title when it is filled. A title set in the panel wins over it.
+- **FR-52** A model's `seoUrl($locale)` replaces the `url` pattern everywhere. Its relations are loaded together.
+- **FR-53** `seo-panel:scan` prints settings and changes no file and no data. It leaves out tables without a page.
+
 ## 5. Data model
 
 The package creates six tables and does not change the app's tables.
@@ -250,14 +257,15 @@ There are no foreign keys, because some tables are polymorphic. Deleting rows wi
 | `$model->storeSeoScores()` | Calculate and store the scores |
 | `<livewire:seo-panel.dashboard />`, `bulk-editor`, `not-found`, `orphans` | Admin screens |
 | `SeoSlugChanged`, `RedirectRequested` | Events for the app's own redirects |
-| `seo-panel:rescore`, `seo-panel:search-console` | Commands |
+| `seo-panel:scan`, `seo-panel:rescore`, `seo-panel:search-console` | Commands |
+| `seoUrl($locale)` on a model, `seoPanelFields()` on a form | Optional methods the app can add |
 | `Contracts\WritingAssistant`, `Contracts\SearchConsole` | Bind your own class to use another service |
 | `WithSeoPanel` | Trait for the Livewire component |
 | `loadFocusKeywords($model)` | Call in `mount()` on the edit page |
 | `saveFocusKeywords($model)` | Call after the model is saved |
 | `<x-seo-panel locale="ar" />` | The panel. Optional: `:fields`, `path` |
 
-`WithSeoPanel` adds the public properties `focusKeywords`, `secondaryKeywords`, `seoMeta`, `seoPanelType` and `seoPanelId`, and the methods `keywordConflicts`, `secondaryConflicts`, `linkSuggestions`, `suggestWithAi`, `seoScore`, `validateSeoScore` and `mountWithSeoPanel`. The host component must not use these names for anything else.
+`WithSeoPanel` adds the public properties `focusKeywords`, `secondaryKeywords`, `seoMeta`, `seoPanelType` and `seoPanelId`, and the methods `keywordConflicts`, `secondaryConflicts`, `seoPanelFields`, `linkSuggestions`, `suggestWithAi`, `seoScore`, `validateSeoScore` and `mountWithSeoPanel`. The host component must not use these names for anything else.
 
 ## 7. Configuration
 
@@ -278,7 +286,7 @@ File: `config/seo-panel.php`
 | `redirects` | Redirect after slug changes. Default `false` |
 | `head` | Site name, title suffix, default image and language settings |
 
-Each source supports `model`, `title`, `slug`, `where`, `match` (`contains` or `exact`), `url`, `label`, `description`, `content`, `image`, `type`, `schema` and `edit`. JSON columns from `spatie/laravel-translatable` are read automatically.
+Each source supports `model`, `title`, `slug`, `where`, `match` (`contains` or `exact`), `url`, `label`, `description`, `content`, `image`, `type`, `schema`, `edit`, `seo_title` and `with`. JSON columns from `spatie/laravel-translatable` are read automatically.
 
 Publish tags: `seo-panel-config`, `seo-panel-lang`, `seo-panel-views`.
 
@@ -351,6 +359,7 @@ The package is ready to use in an app when:
 
 ## 11. Known limits
 
+- Models with `seoUrl()` send no `SeoSlugChanged`, because their old address is not known.
 - Bulk updates with the query builder skip model events, so they create no redirects.
 - The package does not build a sitemap, so the app must leave out noindex pages itself.
 - Stored scores change only when a page is saved with the panel or bulk editor, or by `seo-panel:rescore`. Schedule it daily.

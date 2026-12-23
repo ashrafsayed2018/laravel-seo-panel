@@ -10,12 +10,13 @@ export const editorFor = (property, root = document) => {
     return (
         editors.find((editor) => {
             const el = editor.getElement?.()
-            return [editor.id, el?.name].some((name) => name === property || name === id) || !!(el && boundTo(el, property))
+            return [editor.id, el?.name].some((name) => name === property || name === id) || !!(el && (boundTo(el, property) || el.parentElement?.closest('[data-seo-field]')?.dataset.seoField === property))
         }) ?? editors.find((editor) => root.contains(editor.getElement?.()) && editor.id.includes(id)) ?? null
     )
 }
 
-const boundTo = (el, property) => [...el.attributes].some((a) => a.name.startsWith('wire:model') && a.value === property)
+// data-seo-field names the property of an element that has no wire:model
+const boundTo = (el, property) => [...el.attributes].some((a) => (a.name.startsWith('wire:model') || a.name === 'data-seo-field') && a.value === property)
 
 /** The visible input or textarea of a Livewire property. */
 export const inputFor = (property, root = document) => [...root.querySelectorAll('input, textarea, select, [contenteditable]')].find((el) => boundTo(el, property)) ?? null

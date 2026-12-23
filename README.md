@@ -352,6 +352,61 @@ if (! $article->is_published && $low = $article->lowSeoScores()) {
 
 `validateSeoScore(80, ['ar'])` sets another minimum or checks only some languages. When the score is too low, the save stops and a message appears under that language's panel.
 
+## Many tables with different columns
+
+Run this in the app:
+
+```bash
+php artisan seo-panel:scan
+```
+
+It looks at every model in `app/Models`, prints ready `sources` entries with that table's own columns, and lists what is still missing. Check the entries and copy them into `config/seo-panel.php`. For example:
+
+```php
+[
+    'model' => App\Models\ServiceLocationPage::class,
+    'title' => 'title',                                 // plain, JSON, 'ar_title' or 'title_ar' columns
+    'seo_title' => 'meta_title',                        // your own SEO title, used when it is filled
+    'description' => 'meta_description',
+    'content' => ['intro', 'unique_local_content'],     // several columns are read as one text
+    'where' => ['status' => 'active'],
+    'with' => ['service', 'location'],
+],
+```
+
+Then, for each table:
+
+1. Add `use HasFocusKeywords;` to the model.
+2. If the address comes from other tables, add this to the model:
+
+```php
+public function seoUrl(string $locale): ?string
+{
+    return $this->service && $this->location ? route('service-locations.show', [...]) : null;
+}
+```
+
+3. Add the panel to its create and edit forms, as in "Set up". Without a panel nobody can enter a focus keyword, and the score stays low.
+4. Run `php artisan seo-panel:rescore`.
+
+Give the trait only to tables with a public page that should appear in Google. Galleries, reviews, users and noindex pages do not need it.
+
+Renamed addresses send `SeoSlugChanged` only for models that use `url`, not for models with `seoUrl()`.
+
+If all your forms extend one base class, add the panel there once:
+
+```php
+public function seoPanelFields(): array
+{
+    return [
+        'title' => 'data.title.{locale}',
+        'content' => ['data.intro.{locale}', 'data.content.{locale}'],
+    ];
+}
+```
+
+An editor without `wire:model` needs a marker, so that a click on a problem can find it: `<textarea data-seo-field="data.content.ar">`.
+
 ## Different field names
 
 The panel reads your Livewire properties. The defaults are `ar_title`, `ar_slug`, `ar_meta_description` and `ar_content` (and `en_...`). Change them in `fields`:

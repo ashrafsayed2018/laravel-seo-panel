@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 - unreleased
+
+For apps with many kinds of pages: services, areas, pillars, clusters, tags, service x area pages.
+
+- Added `php artisan seo-panel:scan`. It finds the tables that have pages, reads their column names, and prints the `sources` settings and what is still missing. It changes nothing.
+- Each entry in `sources` is scored with its own columns. Before, every table had to use the names in `fields`.
+- `content` can be a list of columns, e.g. `['intro', 'content']`.
+- `seo_title` names a SEO title column that your table already has.
+- Models can build their own address with `seoUrl($locale)`, for example from a service and an area. Use `with` to load the relations.
+- Forms can name their own properties with `seoPanelFields()`. The panel and the server both use it.
+- `data-seo-field` marks an editor that has no `wire:model`.
+- Fixed: `spatie/laravel-translatable` pages were scored in the language of the admin instead of the language asked for.
+- No migration needed.
+
 ## 1.5.0 - 2026-12-24
 
 Existing scores do not change: the new checks are tips until you choose `'ruleset' => 2`. Run `php artisan migrate` after updating. If you published the package's views, publish them again.
