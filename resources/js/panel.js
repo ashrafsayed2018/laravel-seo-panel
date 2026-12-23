@@ -1,7 +1,7 @@
 import { analyze, analyzeSecondary } from './analyze.js'
+import { addLink, editorFor, inputFor, problemIn } from './editor.js'
 import { tokens } from './normalize.js'
-
-const ORDER = { bad: 0, ok: 1, good: 2 }
+import { grouped, message, targetOf } from './ui.js'
 
 // Panel and list badge share one rule: green from `good` (config score_good) upwards, red below
 const toneOf = (score, good = 90) => (score >= good ? 'good' : 'bad')
@@ -31,12 +31,16 @@ const register = () => {
     if (window.__ashrafSeoPanel) return
     window.__ashrafSeoPanel = true
 
-    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, good = 90, hasMeta }) => ({
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, good = 90, hasMeta, ruleset = 1, imageBase = '' }) => ({
         rtl,
         labels,
         device: 'mobile',
         score: 0,
-        checks: [],
+        sections: [],
+        help: null,
+        notice: '',
+        ideas: { field: null, list: [], error: null, busy: false },
+        links: { list: null, busy: false },
         conflicts: [],
         keyword: '',
         max,
@@ -44,7 +48,9 @@ const register = () => {
         secondaryChecks: [],
         owners: {},
         draft: '',
-        meta: { title: '', canonical: '', noindex: false },
+        meta: { title: '', canonical: '', noindex: false, nofollow: false, og_title: '', og_description: '', og_image: '' },
+        image: '',
+        imageFailed: false,
         plainTitle: '',
         title: '',
         description: '',
@@ -56,6 +62,7 @@ const register = () => {
             let lookup
             let lookedUp = null
             this.keyword = read(wire, `focusKeywords.${lang}`)
+            this.$watch('socialImage', () => (this.imageFailed = false))
             this.$watch('keyword', (value) => wire.$set(`focusKeywords.${lang}`, value, false))
 
             this.secondary = [...(read(wire, `secondaryKeywords.${lang}`) || [])]
@@ -67,7 +74,7 @@ const register = () => {
 
             if (hasMeta) {
                 const saved = read(wire, `seoMeta.${lang}`) || {}
-                this.meta = { title: saved.title ?? '', canonical: saved.canonical ?? '', noindex: !!saved.noindex }
+                this.meta = Object.fromEntries(Object.entries(this.meta).map(([key, empty]) => [key, saved[key] ?? empty]))
                 this.$watch('meta', (value) => wire.$set(`seoMeta.${lang}`, { ...value }, false))
             }
 
@@ -84,11 +91,14 @@ const register = () => {
                 }
                 const secondary = [...this.secondary]
                 const plainTitle = String(read(wire, fields.title))
+                const image = fields.image ? read(wire, fields.image) : ''
                 clearTimeout(timer)
                 timer = setTimeout(() => {
-                    const result = analyze(input)
+                    const result = analyze(input, ruleset)
                     this.score = result.score
-                    this.checks = result.checks.sort((a, b) => ORDER[a.status] - ORDER[b.status])
+                    this.sections = grouped(result)
+                    // An upload in progress is not a text
+                    this.image = typeof image === 'string' ? image : ''
                     this.secondaryChecks = analyzeSecondary({ keywords: secondary, primary: input.keyword, html: input.html })
                     this.plainTitle = plainTitle
                     this.title = input.title.trim()
@@ -143,7 +153,76 @@ const register = () => {
             return toneOf(this.score, good)
         },
         message(check) {
-            return (this.labels.checks[check.id]?.[check.status] ?? check.id).replace(':n', check.n)
+            return message(this.labels.checks, check)
+        },
+
+        /** Goes to the field or the exact place in the text that a check is about. */
+        locate(check) {
+            this.notice = ''
+            const target = targetOf(check.id)
+            const property = fields[target]
+            // Apps with another editor can listen to this event, move the cursor themselves and call preventDefault()
+            const event = new CustomEvent('seo-panel:locate', { bubbles: true, cancelable: true, detail: { check: { ...check }, target, property, locale: lang } })
+            if (!this.$root.dispatchEvent(event)) return
+
+            const editor = target === 'content' ? editorFor(property) : null
+            if (editor) {
+                editor.getContainer()?.scrollIntoView({ block: 'center' })
+                editor.focus()
+                const problem = problemIn(editor.getBody(), check)
+                if (problem) {
+                    editor.selection.select(problem)
+                    problem.scrollIntoView({ block: 'center' })
+                }
+                return
+            }
+
+            const usesSeoTitle = target === 'title' && this.meta.title.trim() !== ''
+            const el = target === 'keyword' || usesSeoTitle ? document.getElementById(`seo-panel-${target}-${lang}`) : inputFor(property)
+            if (!el) {
+                this.notice = this.labels.not_located
+                return
+            }
+            const closed = el.closest('details')
+            if (closed) closed.open = true
+            el.scrollIntoView({ block: 'center' })
+            el.focus()
+        },
+
+        async suggest(field) {
+            this.ideas = { field, list: [], error: null, busy: true }
+            const result = await this.$wire.suggestWithAi(lang, field).catch(() => null)
+            // The writer may have asked for the other field meanwhile
+            if (this.ideas.field === field) this.ideas = { field, list: result?.suggestions ?? [], error: result ? result.error : this.labels.ai_errors.failed, busy: false }
+        },
+        useIdea(text) {
+            if (this.ideas.field === 'title' && hasMeta) this.meta.title = text
+            else this.$wire.$set(fields[this.ideas.field], text, false)
+            this.ideas = { field: null, list: [], error: null, busy: false }
+        },
+
+        async findLinks() {
+            this.notice = ''
+            this.links = { list: this.links.list, busy: true }
+            const list = await this.$wire.linkSuggestions(lang).catch(() => [])
+            this.links = { list, busy: false }
+        },
+        insertLink(page) {
+            const editor = editorFor(fields.content)
+            this.notice = ''
+            if (editor && addLink(editor, page.text, page.url)) this.links.list = this.links.list.filter((other) => other !== page)
+            else this.notice = this.labels.link_not_added
+        },
+
+        get socialTitle() {
+            return this.meta.og_title.trim() || this.title || this.labels.empty_title
+        },
+        get socialDescription() {
+            return this.meta.og_description.trim() || this.description
+        },
+        get socialImage() {
+            const image = this.meta.og_image.trim() || this.image
+            return !image || /^(https?:\/\/|\/(?!\/))/i.test(image) ? image : imageBase + image
         },
         get previewTitle() {
             // Titles wrap to two lines on phones
@@ -161,10 +240,10 @@ const register = () => {
 
     // <x-seo-score>: the same score for a saved page, e.g. in a list of articles
     // Two colours: green from `good` (config score_good) upwards, red below it
-    window.Alpine.data('ashrafSeoScore', (input, good = 90) => ({
+    window.Alpine.data('ashrafSeoScore', (input, good = 90, ruleset = 1) => ({
         score: null,
         init() {
-            this.score = analyze(input).score
+            this.score = analyze(input, ruleset).score
         },
         get tone() {
             return this.score === null ? 'none' : toneOf(this.score, good)

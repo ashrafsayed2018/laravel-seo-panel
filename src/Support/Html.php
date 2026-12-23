@@ -92,6 +92,9 @@ class Html
     /** A link's path as redirects store it, or null when it leaves the site. */
     public static function internalPath(string $href, string $host): ?string
     {
+        // TinyMCE writes links to this site relative to the edit page, e.g. "../../../blog/x"
+        $href = preg_replace('/^(?:\.\.\/)+/', '/', $href);
+
         if (! self::isInternal($href, $host) || (! str_starts_with($href, '/') && ! preg_match('/^https?:/i', $href))) {
             return null;
         }

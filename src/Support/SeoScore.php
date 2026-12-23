@@ -19,7 +19,7 @@ class SeoScore
      */
     public static function input(Model $model, string $locale, array $fields = []): array
     {
-        $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields'));
+        $fields = array_map(fn ($field) => str_replace('{locale}', $locale, $field), array_filter($fields + config('seo-panel.fields')));
         $keyword = (string) ($model->relationLoaded('focusKeywords')
             ? $model->getRelation('focusKeywords')->firstWhere('locale', $locale)?->keyword
             : $model->focusKeyword($locale));

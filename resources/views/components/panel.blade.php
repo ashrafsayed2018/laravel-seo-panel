@@ -8,8 +8,10 @@
         'rtl' => $rtl,
         'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
         'path' => $path ?? config("seo-panel.preview_path.{$locale}", ''),
-        'fields' => array_map(fn ($field) => str_replace('{locale}', $locale, $field), $fields + config('seo-panel.fields')),
-        'labels' => __('seo-panel::panel'),
+        'fields' => array_map(fn ($field) => str_replace('{locale}', $locale, $field), array_filter($fields + config('seo-panel.fields'))),
+        'labels' => \Illuminate\Support\Arr::except(__('seo-panel::panel'), ['screens', 'names']),
+        'ruleset' => (int) config('seo-panel.ruleset', 1),
+        'imageBase' => rtrim(\Ashraf\SeoPanel\Support\Html::imageUrl('x'), 'x'),
         'hasMeta' => (bool) config('seo-panel.meta'),
         'max' => (int) config('seo-panel.max_secondary', 4),
         'good' => (int) config('seo-panel.score_good', 90),
@@ -89,6 +91,21 @@
             <div class="seo-panel__link" x-text="previewTitle"></div>
             <div class="seo-panel__desc" x-text="previewDescription"></div>
         </div>
+        @if(config('seo-panel.ai.enabled'))
+            <div class="seo-panel__buttons">
+                @foreach(['title', 'description'] as $field)
+                    <button type="button" class="seo-panel__button" data-suggest="{{ $field }}" x-on:click="suggest('{{ $field }}')" :disabled="ideas.busy">{{ __('seo-panel::panel.ai_'.$field) }}</button>
+                @endforeach
+            </div>
+            <div data-ideas role="status">
+                <p class="seo-panel__note" x-show="ideas.busy" style="display: none">{{ __('seo-panel::panel.ai_busy') }}</p>
+                <p class="seo-panel__alert" x-show="ideas.error" x-text="ideas.error" style="display: none"></p>
+                <template x-for="idea in ideas.list" :key="idea">
+                    <button type="button" class="seo-panel__idea" dir="{{ $dir }}" x-on:click="useIdea(idea)"><span x-text="idea"></span> <small dir="ltr" x-text="[...idea].length"></small></button>
+                </template>
+                <p class="seo-panel__note" x-show="ideas.list.length" style="display: none">{{ __('seo-panel::panel.ai_note') }}</p>
+            </div>
+        @endif
     </div>
 
     @if(config('seo-panel.meta'))
@@ -106,17 +123,65 @@
 
             <label class="seo-panel__check"><input type="checkbox" id="seo-panel-noindex-{{ $locale }}" x-model="meta.noindex"> {{ __('seo-panel::panel.noindex') }}</label>
             <p class="seo-panel__alert" x-show="meta.noindex" role="alert" style="display: none">{{ __('seo-panel::panel.noindex_warning') }}</p>
+            <label class="seo-panel__check"><input type="checkbox" id="seo-panel-nofollow-{{ $locale }}" x-model="meta.nofollow"> {{ __('seo-panel::panel.nofollow') }}</label>
+        </details>
+
+        <details class="seo-panel__block seo-panel__more" data-social>
+            <summary>{{ __('seo-panel::panel.social') }}</summary>
+            <div class="seo-panel__card" dir="{{ $dir }}">
+                <template x-if="socialImage && !imageFailed"><img :src="socialImage" alt="" x-on:error="imageFailed = true"></template>
+                <div x-show="!socialImage || imageFailed" class="seo-panel__noimage">{{ __('seo-panel::panel.social_no_image') }}</div>
+                <div class="seo-panel__cardtext"><small dir="ltr">{{ $options['host'] }}</small><strong x-text="socialTitle"></strong><span x-text="socialDescription"></span></div>
+            </div>
+            @foreach(['og_title' => 255, 'og_description' => 500, 'og_image' => 2048] as $name => $length)
+                <label for="seo-panel-{{ $name }}-{{ $locale }}" class="seo-panel__label">{{ __("seo-panel::panel.{$name}") }}</label>
+                <input type="text" id="seo-panel-{{ $name }}-{{ $locale }}" class="seo-panel__input" x-model.debounce.300ms="meta.{{ $name }}" maxlength="{{ $length }}" dir="{{ $name === 'og_image' ? 'ltr' : $dir }}" autocomplete="off">
+            @endforeach
+            <p class="seo-panel__note">{{ __('seo-panel::panel.social_note') }}</p>
         </details>
     @endif
 
-    <ul class="seo-panel__checks seo-panel__block">
-        <template x-for="check in checks" :key="check.id">
-            <li :data-check="check.id" :data-status="check.status">
-                <span class="seo-panel__icon" :class="'is-' + check.status" aria-hidden="true" x-text="{ good: '✓', ok: '!', bad: '×' }[check.status]"></span>
-                <span><span class="seo-panel__sr" x-text="labels.status[check.status] + ': '"></span><span x-text="message(check)"></span></span>
-            </li>
+    <div class="seo-panel__block">
+        <template x-for="section in sections" :key="section.id">
+            {{-- Opens once when there is something to fix, then stays as the writer leaves it --}}
+            <details class="seo-panel__more seo-panel__section" :data-section="section.id" x-init="$el.open = section.open > 0">
+                <summary>
+                    <span x-text="labels.sections[section.id]"></span>
+                    <span class="seo-panel__badge" x-show="section.score !== null" dir="ltr" x-text="section.score + ' / 100'"></span>
+                    <span class="seo-panel__badge" x-show="section.score === null && section.open" :class="'is-ok'" x-text="labels.to_fix.replace(':n', section.open)"></span>
+                    <span class="seo-panel__badge is-good" x-show="section.score === null && !section.open" aria-hidden="true">✓</span>
+                </summary>
+                <ul class="seo-panel__checks">
+                    <template x-for="check in section.checks" :key="check.id">
+                        <li :data-check="check.id" :data-status="check.status" :data-tip="check.tip ? '' : null">
+                            <span class="seo-panel__icon" :class="'is-' + (check.tip && check.status !== 'good' ? 'tip' : check.status)" aria-hidden="true" x-text="check.tip && check.status !== 'good' ? 'i' : { good: '✓', ok: '!', bad: '×' }[check.status]"></span>
+                            <div>
+                                <span class="seo-panel__sr" x-text="(check.tip ? labels.tip : labels.status[check.status]) + ': '"></span>
+                                <template x-if="check.status !== 'good'"><button type="button" class="seo-panel__goto" x-on:click="locate(check)" x-text="message(check)" :title="labels.go_to"></button></template>
+                                <template x-if="check.status === 'good'"><span x-text="message(check)"></span></template>
+                                <p class="seo-panel__note" x-show="help === check.base" :id="'seo-panel-help-{{ $locale }}-' + check.base" x-text="labels.help[check.base]"></p>
+                            </div>
+                            <button type="button" class="seo-panel__help" x-show="labels.help[check.base]" x-on:click="help = help === check.base ? null : check.base" :aria-expanded="(help === check.base).toString()" :aria-controls="'seo-panel-help-{{ $locale }}-' + check.base" :aria-label="labels.why + ': ' + message(check)">?</button>
+                        </li>
+                    </template>
+                </ul>
+            </details>
         </template>
-    </ul>
+    </div>
+    <p class="seo-panel__alert" x-show="notice" x-text="notice" role="status" style="display: none"></p>
+
+    <div class="seo-panel__block">
+        <button type="button" class="seo-panel__button" data-find-links x-on:click="findLinks()" :disabled="links.busy">{{ __('seo-panel::panel.find_links') }}</button>
+        <p class="seo-panel__note" x-show="links.list && !links.list.length" role="status" style="display: none">{{ __('seo-panel::panel.no_links') }}</p>
+        <ul class="seo-panel__secondary">
+            <template x-for="page in links.list ?? []" :key="page.url">
+                <li data-link>
+                    <div><strong dir="{{ $dir }}" x-text="page.text"></strong><small><a :href="page.url" target="_blank" rel="noopener" dir="{{ $dir }}" x-text="page.title"></a></small></div>
+                    <button type="button" class="seo-panel__button" x-on:click="insertLink(page)" :aria-label="labels.add_link + ': ' + page.text">{{ __('seo-panel::panel.add_link') }}</button>
+                </li>
+            </template>
+        </ul>
+    </div>
 </section>
 {{-- Outside the wire:ignore section so Livewire can show and clear it --}}
 @if(isset($errors) && $errors->has('seoScore.'.$locale))

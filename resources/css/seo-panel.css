@@ -30,6 +30,28 @@
 .seo-panel__icon.is-good{background:#16a34a}
 .seo-panel__icon.is-ok{background:#d97706}
 .seo-panel__icon.is-bad{background:#dc2626}
+.seo-panel__icon.is-tip{background:#6b7280}
+.seo-panel__checks li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.seo-panel .seo-panel__goto{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:start;text-decoration:underline;text-decoration-color:#9ca3af;text-underline-offset:3px;cursor:pointer}
+.seo-panel .seo-panel__goto:hover{text-decoration-color:currentColor}
+.seo-panel__help{flex-shrink:0;width:1.75rem;height:1.75rem;border:1px solid #d1d5db;border-radius:99px;background:#fff;font:inherit;font-size:.75rem;color:#4b5563;cursor:pointer}
+.seo-panel__section+.seo-panel__section{margin-top:.5rem}
+.seo-panel__badge{margin-inline-start:.5rem;border-radius:99px;background:#f3f4f6;padding:.125rem .5rem;font-size:.75rem;color:#4b5563}
+.seo-panel__badge.is-ok{background:#fef3c7;color:#92400e}
+.seo-panel__badge.is-good{background:#dcfce7;color:#166534}
+.seo-panel__buttons{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.seo-panel__button{flex-shrink:0;min-height:2.25rem;border:1px solid #d1d5db;border-radius:.5rem;background:#fff;padding:.25rem .75rem;font:inherit;color:#111827;cursor:pointer}
+.seo-panel__button:hover{background:#f3f4f6}
+.seo-panel__button:disabled{opacity:.5;cursor:default}
+.seo-panel__idea{display:block;width:100%;margin-top:.5rem;border:1px solid #d1d5db;border-radius:.5rem;background:#fff;padding:.5rem .75rem;font:inherit;color:#111827;text-align:start;cursor:pointer}
+.seo-panel__idea:hover{border-color:#111827}
+.seo-panel__idea small{color:#6b7280}
+.seo-panel__card{overflow:hidden;max-width:26rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#fff}
+.seo-panel__card img{display:block;width:100%;aspect-ratio:1.91;object-fit:cover}
+.seo-panel__noimage{display:flex;align-items:center;justify-content:center;aspect-ratio:1.91;background:#f3f4f6;color:#6b7280}
+.seo-panel__cardtext{display:grid;gap:.125rem;padding:.75rem;overflow-wrap:anywhere}
+.seo-panel__cardtext small{color:#6b7280}
+.seo-panel__cardtext strong{font-weight:600;color:#111827}
 .seo-panel__count{font-weight:400;color:#6b7280}
 .seo-panel__secondary li{display:flex;align-items:flex-start;gap:.5rem;margin-top:.5rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#fff;padding:.5rem .25rem .5rem .75rem}
 [dir=rtl] .seo-panel__secondary li{padding:.5rem .75rem .5rem .25rem}

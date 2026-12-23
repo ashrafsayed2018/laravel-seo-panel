@@ -34,6 +34,7 @@ return [
         'slug' => '{locale}_slug',
         'description' => '{locale}_meta_description',
         'content' => '{locale}_content',
+        'image' => null, // e.g. 'image', shown in the social preview
     ],
 
     // Path shown in the Google preview, before the slug

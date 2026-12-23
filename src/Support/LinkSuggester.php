@@ -8,7 +8,7 @@ use Ashraf\SeoPanel\Models\FocusKeyword;
 class LinkSuggester
 {
     /**
-     * Public pages whose focus keyword, or title without one, is in the text and not linked yet.
+     * Public pages whose focus keyword or title is in the text and not linked yet.
      *
      * @return list<array{title: string, url: string, text: string}> text: the words to turn into a link
      */
@@ -36,11 +36,12 @@ class LinkSuggester
                     continue;
                 }
 
-                $phrase = KeywordNormalizer::tokens($keywords[$id] ?? $row['title']);
-                foreach ($phrase ? $sentences : [] as $words) {
-                    if (($text = self::find($words, $phrase)) !== null) {
-                        $found[] = ['title' => $row['title'], 'url' => $url, 'text' => $text, 'size' => count($phrase)];
-                        break;
+                foreach (array_filter([KeywordNormalizer::tokens($keywords[$id] ?? ''), KeywordNormalizer::tokens($row['title'])]) as $phrase) {
+                    foreach ($sentences as $words) {
+                        if (($text = self::find($words, $phrase)) !== null) {
+                            $found[] = ['title' => $row['title'], 'url' => $url, 'text' => $text, 'size' => count($phrase)];
+                            continue 3;
+                        }
                     }
                 }
             }
