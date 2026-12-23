@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 - 2026-12-23
+
+- `<x-seo-score>` shows the score as a percentage, e.g. `72%`.
+
 ## 1.2.0 - 2026-12-23
 
 - Added `<x-seo-score :model="$article" locale="ar" />`: the editor's score next to each title in a list, calculated by the same code. Pages without a focus keyword show `–`.

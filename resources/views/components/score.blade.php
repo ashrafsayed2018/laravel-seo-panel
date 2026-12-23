@@ -26,7 +26,7 @@
           x-data="ashrafSeoScore(@js($input))" class="seo-score" :class="'is-' + tone" data-seo-score="{{ $locale }}"
           dir="ltr" title="{{ __('seo-panel::panel.score_label') }}: {{ $keyword }}">
         @if($language)<span class="seo-score__lang">{{ $language }}</span>@endif
-        <span x-text="score ?? '…'">…</span>
+        <span x-text="score === null ? '…' : score + '%'">…</span>
     </span>
 @else
     <span class="seo-score is-none" data-seo-score="{{ $locale }}" dir="ltr" title="{{ __('seo-panel::panel.score_no_keyword') }}">
