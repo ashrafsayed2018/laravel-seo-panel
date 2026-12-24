@@ -65,7 +65,7 @@ class NotFoundLog extends Component
     public function render(): View
     {
         return view('seo-panel::livewire.not-found', [
-            'rows' => SeoNotFound::orderByDesc('hits')->orderByDesc('last_seen_at')->limit(50)->get(),
+            'rows' => SeoNotFound::orderByRaw('case when title is null then 1 else 0 end')->orderByDesc('hits')->orderByDesc('last_seen_at')->limit(50)->get(),
             'total' => SeoNotFound::count(),
         ]);
     }

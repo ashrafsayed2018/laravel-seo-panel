@@ -9,7 +9,7 @@ class SeoScoreRecord extends Model
 {
     protected $table = 'seo_scores';
 
-    protected $fillable = ['model_type', 'model_id', 'locale', 'score', 'readability', 'ruleset', 'issues'];
+    protected $fillable = ['model_type', 'model_id', 'locale', 'score', 'readability', 'ruleset', 'issues', 'content_hash', 'content_changed_at'];
 
-    protected $casts = ['score' => 'integer', 'readability' => 'integer', 'ruleset' => 'integer', 'issues' => 'array'];
+    protected $casts = ['score' => 'integer', 'readability' => 'integer', 'ruleset' => 'integer', 'issues' => 'array', 'content_changed_at' => 'datetime'];
 }

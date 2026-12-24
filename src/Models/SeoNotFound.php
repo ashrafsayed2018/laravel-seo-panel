@@ -11,7 +11,9 @@ class SeoNotFound extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['path_hash', 'path', 'hits', 'referer', 'last_seen_at'];
+    protected $fillable = ['path_hash', 'path', 'hits', 'referer', 'last_seen_at', 'title'];
+
+    protected $attributes = ['hits' => 0];
 
     protected $casts = ['hits' => 'integer', 'last_seen_at' => 'datetime'];
 
@@ -33,10 +35,18 @@ class SeoNotFound extends Model
 
         // Someone trying thousands of addresses must not fill the table
         if (static::count() >= max(1, (int) config('seo-panel.not_found.max', 1000))) {
-            static::orderBy('hits')->orderBy('last_seen_at')->orderBy('id')->first()?->delete();
+            static::orderByRaw('case when title is null then 0 else 1 end')->orderBy('hits')->orderBy('last_seen_at')->orderBy('id')->first()?->delete();
         }
 
         static::insertOrIgnore(['path_hash' => $hash, 'path' => $path, 'hits' => 1, 'referer' => $referer] + $seen);
+    }
+
+    /** Listed before anyone visits it. A title marks a page that existed. */
+    public static function recordDeleted(string $path, string $title): void
+    {
+        $path = SeoRedirect::normalize($path);
+
+        static::updateOrCreate(['path_hash' => hash('sha256', $path)], ['path' => $path, 'title' => mb_substr($title, 0, 255), 'last_seen_at' => now()]);
     }
 
     private static function isIgnored(string $path): bool

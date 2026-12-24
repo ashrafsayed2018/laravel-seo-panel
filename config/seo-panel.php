@@ -11,6 +11,9 @@ return [
     // Other words for the same thing (صيانة غسالات for تصليح غسالات). They count in the texts, not in the title and URL. 0 hides the field.
     'max_synonyms' => 4,
 
+    // The dashboard lists important pages whose texts did not change for this long
+    'stale_after_months' => 6,
+
     // Score colour in the panel and in <x-seo-score>: green from this score upwards, red below it
     'score_good' => 90,
 

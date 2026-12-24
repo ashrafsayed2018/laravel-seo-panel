@@ -16,6 +16,7 @@
         'ruleset' => (int) config('seo-panel.ruleset', 1),
         'imageBase' => rtrim(\Ashraf\SeoPanel\Support\Html::imageUrl('x'), 'x'),
         'hasMeta' => (bool) config('seo-panel.meta'),
+        'maxSynonyms' => (int) config('seo-panel.max_synonyms', 4),
         'max' => (int) config('seo-panel.max_secondary', 4),
         'good' => (int) config('seo-panel.score_good', 90),
     ];
@@ -38,6 +39,15 @@
         <input type="text" id="seo-panel-keyword-{{ $locale }}" class="seo-panel__input" x-model="keyword" maxlength="120" dir="{{ $dir }}"
                autocomplete="off" placeholder="{{ __('seo-panel::panel.focus_placeholder_'.($locale === 'ar' ? 'ar' : 'en')) }}">
         <p x-show="!keyword.trim()" class="seo-panel__note">{{ __('seo-panel::panel.no_keyword') }}</p>
+        <div x-show="keyword.trim()" style="display: none">
+            @if(config('seo-panel.max_synonyms', 4) > 0)
+                <label for="seo-panel-synonyms-{{ $locale }}" class="seo-panel__label">{{ __('seo-panel::panel.synonyms') }}</label>
+                <input type="text" id="seo-panel-synonyms-{{ $locale }}" class="seo-panel__input" x-model="synonymText" dir="{{ $dir }}" maxlength="500"
+                       autocomplete="off" placeholder="{{ __('seo-panel::panel.synonyms_placeholder') }}">
+                <p class="seo-panel__note">{{ __('seo-panel::panel.synonyms_note', ['max' => config('seo-panel.max_synonyms', 4)]) }}</p>
+            @endif
+            <label class="seo-panel__check"><input type="checkbox" id="seo-panel-important-{{ $locale }}" x-model="important"> {{ __('seo-panel::panel.important', ['months' => config('seo-panel.stale_after_months', 6)]) }}</label>
+        </div>
     </div>
 
     <div x-show="conflicts.length" data-conflicts style="display: none" class="seo-panel__conflicts">

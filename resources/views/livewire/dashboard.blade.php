@@ -9,8 +9,8 @@
 
     <div class="seo-screen__cards">
         <button type="button" wire:click="$set('show', 'all')" aria-pressed="{{ $show === 'all' ? 'true' : 'false' }}"><strong>{{ number_format($summary['pages']) }}</strong> {{ $t('show.all') }}</button>
-        @foreach(['below', 'no_keyword', 'unscored', 'noindex'] as $filter)
-            <button type="button" wire:key="filter-{{ $filter }}" wire:click="$set('show', '{{ $filter }}')" aria-pressed="{{ $show === $filter ? 'true' : 'false' }}"><strong>{{ number_format($summary[$filter]) }}</strong> {{ $t("show.{$filter}", ['min' => config('seo-panel.score_required', 90)]) }}</button>
+        @foreach(['below', 'no_keyword', 'unscored', 'noindex', 'important', 'stale'] as $filter)
+            <button type="button" wire:key="filter-{{ $filter }}" wire:click="$set('show', '{{ $filter }}')" aria-pressed="{{ $show === $filter ? 'true' : 'false' }}"><strong>{{ number_format($summary[$filter]) }}</strong> {{ $t("show.{$filter}", ['min' => config('seo-panel.score_required', 90), 'months' => config('seo-panel.stale_after_months', 6)]) }}</button>
         @endforeach
         <div><strong>{{ $summary['average'] }}</strong> {{ $t('average') }}</div>
     </div>
@@ -39,6 +39,7 @@
                         <td>
                             <a href="{{ $row['edit'] ?? $row['url'] }}" dir="auto">{{ $row['title'] }}</a>
                             <small dir="auto">{{ $row['keyword'] ?? $t('show.no_keyword') }}</small>
+                            @if($row['important'])<small class="{{ $row['stale'] ? 'is-bad' : '' }}">★ {{ $t('important_page') }}@if($row['changed_at']) · {{ $t('text_changed') }} {{ $row['changed_at']->diffForHumans() }}@endif</small>@endif
                             @if($row['noindex'])<small class="is-bad">noindex</small>@endif
                             @if($row['queries'])<small dir="auto">{{ $t('queries') }}: {{ implode(app()->getLocale() === 'ar' ? '، ' : ', ', array_column($row['queries'], 'query')) }}</small>@endif
                         </td>

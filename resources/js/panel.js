@@ -34,7 +34,7 @@ const register = () => {
     if (window.__ashrafSeoPanel) return
     window.__ashrafSeoPanel = true
 
-    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, good = 90, hasMeta, ruleset = 1, imageBase = '' }) => ({
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, maxSynonyms = 4, good = 90, hasMeta, ruleset = 1, imageBase = '' }) => ({
         rtl,
         labels,
         device: 'mobile',
@@ -46,6 +46,8 @@ const register = () => {
         links: { list: null, busy: false },
         conflicts: [],
         keyword: '',
+        synonymText: '',
+        important: false,
         max,
         secondary: [],
         secondaryChecks: [],
@@ -68,6 +70,12 @@ const register = () => {
             this.$watch('socialImage', () => (this.imageFailed = false))
             this.$watch('keyword', (value) => wire.$set(`focusKeywords.${lang}`, value, false))
 
+            const listOf = (text) => text.split(/[,،\n]/).map((one) => one.trim()).filter(Boolean).slice(0, maxSynonyms)
+            this.synonymText = [...(read(wire, `keywordSynonyms.${lang}`) || [])].join(rtl ? '، ' : ', ')
+            this.$watch('synonymText', (value) => wire.$set(`keywordSynonyms.${lang}`, listOf(value), false))
+            this.important = !!read(wire, `importantPages.${lang}`)
+            this.$watch('important', (value) => wire.$set(`importantPages.${lang}`, value, false))
+
             this.secondary = [...(read(wire, `secondaryKeywords.${lang}`) || [])]
             this.$watch('secondary', (value) => {
                 wire.$set(`secondaryKeywords.${lang}`, [...value], false)
@@ -84,6 +92,7 @@ const register = () => {
             window.Alpine.effect(() => {
                 const input = {
                     keyword: this.keyword,
+                    synonyms: listOf(this.synonymText),
                     // Google sees the SEO title when there is one
                     title: this.meta.title.trim() || String(read(wire, fields.seo_title)).trim() || String(read(wire, fields.title)),
                     slug: String(read(wire, fields.slug)),

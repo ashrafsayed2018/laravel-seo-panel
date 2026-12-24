@@ -27,6 +27,9 @@ trait WithSeoPanel
     /** @var array<string, list<string>> locale => other words for the focus keyword */
     public array $keywordSynonyms = [];
 
+    /** @var array<string, bool> locale => remind the team when it was not updated for long */
+    public array $importantPages = [];
+
     /** @var array<string, array<string, string|bool>> locale => SeoMeta::DEFAULTS */
     public array $seoMeta = [];
 
@@ -54,6 +57,7 @@ trait WithSeoPanel
         $this->focusKeywords += array_fill_keys($locales, '');
         $this->secondaryKeywords += array_fill_keys($locales, []);
         $this->keywordSynonyms += array_fill_keys($locales, []);
+        $this->importantPages += array_fill_keys($locales, false);
         $this->seoMeta += array_fill_keys($locales, SeoMeta::DEFAULTS);
     }
 
@@ -64,6 +68,7 @@ trait WithSeoPanel
         $this->focusKeywords = $rows->pluck('keyword', 'locale')->all();
         $this->secondaryKeywords = $rows->mapWithKeys(fn ($row) => [$row->locale => $row->secondary ?? []])->all();
         $this->keywordSynonyms = $rows->mapWithKeys(fn ($row) => [$row->locale => $row->synonyms ?? []])->all();
+        $this->importantPages = $rows->pluck('important', 'locale')->all();
         $this->seoPanelType = $model->getMorphClass();
         if ($this->editsSeoMeta($model)) {
             $this->seoMeta = $model->seoMeta()->get()->mapWithKeys(fn ($row) => [$row->locale => $row->toForm()])->all();
@@ -77,7 +82,7 @@ trait WithSeoPanel
         foreach (config('seo-panel.locales', []) as $locale) {
             $keyword = $this->focusKeywords[$locale] ?? null;
             $secondary = $this->secondaryKeywords[$locale] ?? [];
-            $model->setFocusKeyword($locale, is_string($keyword) ? $keyword : null, is_array($secondary) ? $secondary : [], $this->synonymsOf($locale));
+            $model->setFocusKeyword($locale, is_string($keyword) ? $keyword : null, is_array($secondary) ? $secondary : [], $this->synonymsOf($locale), filter_var($this->importantPages[$locale] ?? false, FILTER_VALIDATE_BOOL));
 
             if ($this->editsSeoMeta($model)) {
                 $meta = $this->seoMeta[$locale] ?? [];

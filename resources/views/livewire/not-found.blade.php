@@ -12,6 +12,7 @@
         <form wire:key="missing-{{ $row->id }}" wire:submit="redirectTo({{ $row->id }})" class="seo-screen__row">
             <div class="seo-screen__head">
                 <strong dir="ltr">{{ $row->path }}</strong>
+                @if($row->title)<small class="is-bad" dir="auto">{{ $t('deleted_page') }} {{ $row->title }}</small>@endif
                 <small>{{ $t('hits', ['n' => number_format($row->hits)]) }} · {{ $row->last_seen_at?->diffForHumans() }}</small>
                 @if($row->referer)<small dir="ltr">{{ $t('from') }} {{ $row->referer }}</small>@endif
             </div>

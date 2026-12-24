@@ -13,7 +13,7 @@ class Dashboard extends Component
 {
     use AuthorizesSeoPanel, PagesThroughLists;
 
-    /** all, below, no_keyword, unscored or noindex */
+    /** all, below, no_keyword, unscored, noindex, important or stale */
     public string $show = 'all';
 
     /** A check id */
@@ -33,6 +33,8 @@ class Dashboard extends Component
             'no_keyword' => $pages->filter(fn ($page) => $this->matches($page, 'no_keyword', $required))->count(),
             'unscored' => $pages->filter(fn ($page) => $this->matches($page, 'unscored', $required))->count(),
             'noindex' => $pages->filter(fn ($page) => $this->matches($page, 'noindex', $required))->count(),
+            'important' => $pages->where('important', true)->count(),
+            'stale' => $pages->where('stale', true)->count(),
             'issues' => $pages->flatMap(fn ($page) => $page['issues'])->countBy()->sortDesc()->all(),
         ];
     }
@@ -72,7 +74,7 @@ class Dashboard extends Component
             'below' => $page['score'] !== null && $page['score'] < $required,
             'no_keyword' => $page['keyword'] === null,
             'unscored' => $page['score'] === null,
-            'noindex' => $page['noindex'],
+            'noindex', 'important', 'stale' => $page[$show],
             default => true,
         };
     }

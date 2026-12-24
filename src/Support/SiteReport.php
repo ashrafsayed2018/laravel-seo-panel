@@ -16,13 +16,14 @@ class SiteReport
     public static function pages(string $locale): Collection
     {
         $pages = collect();
+        $old = now()->subMonths(max(1, (int) config('seo-panel.stale_after_months', 6)));
         $stats = SeoSearchStat::get(['path_hash', 'clicks', 'impressions', 'position', 'queries'])->keyBy('path_hash');
 
         foreach (config('seo-panel.sources', []) as $config) {
             $source = new Source($config);
             $where = ['model_type' => (new $config['model'])->getMorphClass(), 'locale' => $locale];
             $scores = SeoScoreRecord::where($where)->where('ruleset', (int) config('seo-panel.ruleset', 1))->get()->keyBy('model_id');
-            $keywords = FocusKeyword::where($where)->pluck('keyword', 'model_id');
+            $keywords = FocusKeyword::where($where)->get()->keyBy('model_id');
             $hidden = SeoMeta::where($where)->where('noindex', true)->pluck('noindex', 'model_id');
 
             foreach (ConflictFinder::rows($source, $locale) as $id => $row) {
@@ -39,7 +40,10 @@ class SiteReport
                     'title' => $row['title'],
                     'url' => $row['url'],
                     'edit' => isset($config['edit']) ? url(str_replace('{id}', rawurlencode((string) $id), $config['edit'])) : null,
-                    'keyword' => $keywords[$id] ?? null,
+                    'keyword' => $keywords->get($id)?->keyword,
+                    'important' => $important = (bool) $keywords->get($id)?->important,
+                    'changed_at' => $changed = $score?->content_changed_at,
+                    'stale' => $important && $changed && $changed->lt($old),
                     'score' => $score?->score,
                     'readability' => $score?->readability,
                     'issues' => $score->issues ?? [],

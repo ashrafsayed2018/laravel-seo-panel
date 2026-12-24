@@ -25,7 +25,7 @@ class ScreensTest extends TestCase
 
     public function test_every_screen_is_closed_until_the_app_allows_it(): void
     {
-        $screens = ['dashboard', 'bulk-editor', 'not-found', 'orphans'];
+        $screens = ['dashboard', 'bulk-editor', 'not-found', 'orphans', 'redirects'];
         $this->signIn();
         foreach ($screens as $screen) {
             Livewire::test("seo-panel.{$screen}")->assertForbidden();

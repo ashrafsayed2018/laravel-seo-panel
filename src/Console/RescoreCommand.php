@@ -57,7 +57,7 @@ class RescoreCommand extends Command
                         }
 
                         if ($save) {
-                            $model->storeSeoScore($locale, $new, $ruleset);
+                            $model->storeSeoScore($locale, $new, $ruleset, $input);
                         }
                     }
                 }

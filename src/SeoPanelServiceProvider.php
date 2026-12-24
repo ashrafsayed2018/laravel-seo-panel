@@ -12,6 +12,7 @@ use Ashraf\SeoPanel\Livewire\BulkEditor;
 use Ashraf\SeoPanel\Livewire\Dashboard;
 use Ashraf\SeoPanel\Livewire\NotFoundLog;
 use Ashraf\SeoPanel\Livewire\OrphanPages;
+use Ashraf\SeoPanel\Livewire\Redirects;
 use Ashraf\SeoPanel\Services\ClaudeAssistant;
 use Ashraf\SeoPanel\Services\GoogleSearchConsole;
 use Illuminate\Contracts\Http\Kernel;
@@ -55,6 +56,7 @@ class SeoPanelServiceProvider extends ServiceProvider
         Livewire::component('seo-panel.bulk-editor', BulkEditor::class);
         Livewire::component('seo-panel.not-found', NotFoundLog::class);
         Livewire::component('seo-panel.orphans', OrphanPages::class);
+        Livewire::component('seo-panel.redirects', Redirects::class);
 
         // Does nothing unless seo-panel.redirects or seo-panel.not_found.enabled is true
         $kernel = $this->app->make(Kernel::class);
