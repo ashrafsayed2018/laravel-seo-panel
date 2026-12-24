@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.0 - unreleased
+## 1.7.0 - 2026-12-24
 
 Run `php artisan migrate`, then `php artisan seo-panel:rescore`. No score goes down.
 
