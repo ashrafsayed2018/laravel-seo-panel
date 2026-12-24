@@ -354,6 +354,8 @@ if (! $article->is_published && $low = $article->lowSeoScores()) {
 
 ## Many tables with different columns
 
+To add the panel to a whole app, by hand or with an AI assistant, follow [docs/add-to-app.md](docs/add-to-app.md).
+
 Run this in the app:
 
 ```bash

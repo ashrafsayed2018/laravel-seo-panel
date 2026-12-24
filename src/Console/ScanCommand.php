@@ -24,7 +24,7 @@ class ScanCommand extends Command
 
     private const DESCRIPTION = ['meta_description', 'seo_description', 'summary', 'excerpt'];
 
-    private const CONTENT = ['intro', 'content', 'body', 'details', 'unique_local_content', 'local_problem', 'local_solution'];
+    private const CONTENT = ['intro', 'main_content', 'content', 'body', 'details', 'unique_local_content', 'local_problem', 'local_solution'];
 
     private const IMAGE = ['featured_image', 'cover_image', 'image', 'image_url', 'cover'];
 
@@ -78,6 +78,9 @@ class ScanCommand extends Command
             }
             if (method_exists($class, 'seoUrl') && ! isset($entry['with'])) {
                 $todo[] = "seoUrl() builds the address: add 'with' => ['relation'] if it reads other tables";
+            }
+            if (! isset($entry['where']) && array_intersect(['status', 'published_at'], $columns)) {
+                $todo[] = "add 'where', e.g. ['status' => 'published'], or drafts count as public pages";
             }
             if ($todo) {
                 $notes[] = '  '.class_basename($class).': '.implode('; ', $todo);

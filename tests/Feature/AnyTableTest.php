@@ -29,7 +29,7 @@ class AnyTableTest extends TestCase
         parent::setUp();
         Schema::create('zones', function (Blueprint $t) {
             $t->id();
-            foreach (['name', 'slug', 'seo_title', 'summary', 'intro', 'details'] as $column) {
+            foreach (['name', 'slug', 'seo_title', 'summary', 'intro', 'details', 'main_content'] as $column) {
                 $t->text("{$column}_ar")->nullable();
                 $t->text("{$column}_en")->nullable();
             }
@@ -140,7 +140,7 @@ class AnyTableTest extends TestCase
         $this->assertSame(0, Artisan::call('seo-panel:scan', ['--path' => __DIR__.'/../Support/Models', '--namespace' => 'Ashraf\SeoPanel\Tests\Support\Models']));
         $out = Artisan::output();
 
-        foreach (["'title' => 'name_{locale}'", "'slug' => 'slug_{locale}'", "'seo_title' => 'seo_title_{locale}'", "'content' => ['intro_{locale}', 'details_{locale}']", "'where' => ['is_active' => true]",
+        foreach (["'title' => 'name_{locale}'", "'slug' => 'slug_{locale}'", "'seo_title' => 'seo_title_{locale}'", "'content' => ['intro_{locale}', 'main_content_{locale}', 'details_{locale}']", "'where' => ['is_active' => true]",
             "'title' => 'title'", "'content' => 'body'", "'where' => ['status' => 'published']", 'seoUrl'] as $text) {
             $this->assertStringContainsString($text, $out);
         }
@@ -151,6 +151,21 @@ class AnyTableTest extends TestCase
         config(['seo-panel.sources' => eval("return {$m[1]};")]);
         $this->zone(['summary_en' => 'x']);
         $this->artisan('seo-panel:rescore')->assertSuccessful();
+    }
+
+    public function test_scan_warns_when_it_cannot_tell_drafts_from_public_pages(): void
+    {
+        config(['seo-panel.sources' => []]);
+        Schema::table('zone_services', fn (Blueprint $t) => $t->string('status')->default('draft')->change());
+        $scan = function () {
+            Artisan::call('seo-panel:scan', ['--path' => __DIR__.'/../Support/Models', '--namespace' => 'Ashraf\SeoPanel\Tests\Support\Models']);
+
+            return Artisan::output();
+        };
+        $this->assertMatchesRegularExpression("/ZoneService: .*add 'where'/", $scan());
+
+        ZoneService::create(['zone_id' => 1, 'title' => ['en' => 'x'], 'status' => 'published']);
+        $this->assertDoesNotMatchRegularExpression("/ZoneService: .*add 'where'/", $scan());
     }
 
     public function test_scan_leaves_out_tables_that_are_already_set_up(): void

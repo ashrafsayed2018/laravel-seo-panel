@@ -12,6 +12,7 @@ For apps with many kinds of pages: services, areas, pillars, clusters, tags, ser
 - Forms can name their own properties with `seoPanelFields()`. The panel and the server both use it.
 - `data-seo-field` marks an editor that has no `wire:model`.
 - Fixed: `spatie/laravel-translatable` pages were scored in the language of the admin instead of the language asked for.
+- Added `docs/add-to-app.md`: the full steps to add the panel to any app.
 - No migration needed.
 
 ## 1.5.0 - 2026-12-24
