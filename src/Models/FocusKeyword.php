@@ -9,9 +9,9 @@ class FocusKeyword extends Model
 {
     protected $table = 'seo_focus_keywords';
 
-    protected $fillable = ['model_type', 'model_id', 'locale', 'keyword', 'secondary'];
+    protected $fillable = ['model_type', 'model_id', 'locale', 'keyword', 'secondary', 'synonyms', 'important'];
 
-    protected $casts = ['secondary' => 'array'];
+    protected $casts = ['secondary' => 'array', 'synonyms' => 'array', 'important' => 'boolean'];
 
     protected static function booted(): void
     {

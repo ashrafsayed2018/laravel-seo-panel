@@ -7,6 +7,7 @@ use Ashraf\SeoPanel\Models\SeoMeta;
 use Ashraf\SeoPanel\Support\Checks;
 use Ashraf\SeoPanel\Support\ConflictFinder;
 use Ashraf\SeoPanel\Support\Html;
+use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\LinkSuggester;
 use Ashraf\SeoPanel\Support\SeoScore;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,9 @@ trait WithSeoPanel
 
     /** @var array<string, list<string>> locale => keywords */
     public array $secondaryKeywords = [];
+
+    /** @var array<string, list<string>> locale => other words for the focus keyword */
+    public array $keywordSynonyms = [];
 
     /** @var array<string, array<string, string|bool>> locale => SeoMeta::DEFAULTS */
     public array $seoMeta = [];
@@ -49,6 +53,7 @@ trait WithSeoPanel
         $locales = config('seo-panel.locales', []);
         $this->focusKeywords += array_fill_keys($locales, '');
         $this->secondaryKeywords += array_fill_keys($locales, []);
+        $this->keywordSynonyms += array_fill_keys($locales, []);
         $this->seoMeta += array_fill_keys($locales, SeoMeta::DEFAULTS);
     }
 
@@ -58,6 +63,7 @@ trait WithSeoPanel
         $rows = $model->focusKeywords()->get();
         $this->focusKeywords = $rows->pluck('keyword', 'locale')->all();
         $this->secondaryKeywords = $rows->mapWithKeys(fn ($row) => [$row->locale => $row->secondary ?? []])->all();
+        $this->keywordSynonyms = $rows->mapWithKeys(fn ($row) => [$row->locale => $row->synonyms ?? []])->all();
         $this->seoPanelType = $model->getMorphClass();
         if ($this->editsSeoMeta($model)) {
             $this->seoMeta = $model->seoMeta()->get()->mapWithKeys(fn ($row) => [$row->locale => $row->toForm()])->all();
@@ -71,7 +77,7 @@ trait WithSeoPanel
         foreach (config('seo-panel.locales', []) as $locale) {
             $keyword = $this->focusKeywords[$locale] ?? null;
             $secondary = $this->secondaryKeywords[$locale] ?? [];
-            $model->setFocusKeyword($locale, is_string($keyword) ? $keyword : null, is_array($secondary) ? $secondary : []);
+            $model->setFocusKeyword($locale, is_string($keyword) ? $keyword : null, is_array($secondary) ? $secondary : [], $this->synonymsOf($locale));
 
             if ($this->editsSeoMeta($model)) {
                 $meta = $this->seoMeta[$locale] ?? [];
@@ -80,6 +86,14 @@ trait WithSeoPanel
         }
 
         $model->storeSeoScores();
+    }
+
+    /** The browser can send anything. @return list<string> */
+    private function synonymsOf(string $locale): array
+    {
+        $list = $this->keywordSynonyms[$locale] ?? [];
+
+        return is_array($list) ? KeywordNormalizer::uniqueList($list, is_string($this->focusKeywords[$locale] ?? null) ? $this->focusKeywords[$locale] : '', (int) config('seo-panel.max_synonyms', 4)) : [];
     }
 
     /** When the fields are hidden, saved values must not be overwritten with empty ones. */
@@ -169,6 +183,7 @@ trait WithSeoPanel
 
         return [
             'keyword' => $keyword,
+            'synonyms' => $this->synonymsOf($locale),
             'title' => $seoTitle !== '' ? $seoTitle : $read('title'),
             'slug' => $read('slug'),
             'description' => $read('description'),

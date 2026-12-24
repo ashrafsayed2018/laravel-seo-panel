@@ -8,6 +8,9 @@ return [
     // Secondary keywords allowed per article and language. 0 hides the field.
     'max_secondary' => 4,
 
+    // Other words for the same thing (صيانة غسالات for تصليح غسالات). They count in the texts, not in the title and URL. 0 hides the field.
+    'max_synonyms' => 4,
+
     // Score colour in the panel and in <x-seo-score>: green from this score upwards, red below it
     'score_good' => 90,
 

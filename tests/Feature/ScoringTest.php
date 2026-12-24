@@ -122,7 +122,7 @@ class ScoringTest extends TestCase
             $this->markTestSkipped('Node.js is needed to compare the two.');
         }
         mt_srand(7);
-        $bits = ['dryer repair', 'صيانة الغسالات', 'غسّالات', '1.5', 'KD', '١٠ د.ك', 'however', 'لذلك', 'word', 'كلمة', '&nbsp;', '&amp;', "\n", '. ', '؟ ', '! ', "\u{00A0}", '😀', "l'eau", 'x&lt;y', 'ـــ'];
+        $bits = ['dryer repair', 'صيانة الغسالات', 'غسّالات', 'dryers repairing', 'صيانة غسالة', 'كراسي', 'services', '1.5', 'KD', '١٠ د.ك', 'however', 'لذلك', 'word', 'كلمة', '&nbsp;', '&amp;', "\n", '. ', '؟ ', '! ', "\u{00A0}", '😀', "l'eau", 'x&lt;y', 'ـــ'];
         $tags = ['<h1>%s</h1>', '<h2>%s</h2>', '<h3>%s</h3>', '<h4>%s</h4>', '<p>%s</p>', '<li>%s</li>', '<p>%s<br>%s</p>', '<a href="/a">%s</a>', '<a href="https://localhost/x">%s</a>', '<a href="https://o.test">%s</a>', '<a href=\'/q\'>here</a>', '<img src="a" alt="%s">', "<img alt=''>", '<style>%s</style>', '<div>%s</div>'];
         $text = function (int $max) use ($bits) {
             $s = '';
@@ -139,7 +139,7 @@ class ScoringTest extends TestCase
                 $html .= str_replace('%s', $text(mt_rand(0, 9) ? 12 : 260), $tags[mt_rand(0, count($tags) - 1)]);
             }
             $inputs[] = [
-                'keyword' => mt_rand(0, 4) ? $bits[mt_rand(0, 2)] : '', 'title' => $text(9), 'slug' => str_replace(' ', '-', $text(5)), 'description' => $text(20),
+                'keyword' => mt_rand(0, 4) ? $bits[mt_rand(0, 2)] : '', 'synonyms' => mt_rand(0, 1) ? [$bits[mt_rand(0, 2)], $text(3)] : [], 'title' => $text(9), 'slug' => str_replace(' ', '-', $text(5)), 'description' => $text(20),
                 'html' => $html, 'host' => 'localhost', 'conflicts' => array_fill(0, mt_rand(0, 2), ['type' => ['title', 'keyword'][mt_rand(0, 1)]]),
             ];
         }
@@ -151,6 +151,7 @@ class ScoringTest extends TestCase
         $this->assertCount(300, $js);
         foreach ($inputs as $i => $input) {
             foreach ([1, 2] as $ruleset) {
+                $this->assertGreaterThanOrEqual(SeoScore::analyze(['synonyms' => []] + $input, $ruleset)['score'], SeoScore::analyze($input, $ruleset)['score'], "case {$i}: synonyms must never lower a score");
                 $this->assertEquals(SeoScore::analyze($input, $ruleset), $js[$i][$ruleset], "case {$i} ruleset {$ruleset}\n".json_encode($input, JSON_UNESCAPED_UNICODE));
             }
         }

@@ -41,6 +41,36 @@ class KeywordNormalizer
         return $tokens;
     }
 
+    /**
+     * Tokens reduced so that singular and plural, or "repair" and "repairing", are equal. Only
+     * for comparing: the result is not always a word. Duplicate keywords are compared without it.
+     *
+     * @param  list<string>  $tokens
+     * @return list<string>
+     */
+    public static function forms(array $tokens): array
+    {
+        static $irregular = null;
+        $irregular ??= array_merge(...array_map(fn ($group) => array_fill_keys($group, $group[0]), Checks::all()['word_forms']));
+
+        return array_map(function (string $token) use ($irregular) {
+            if (isset($irregular[$token])) {
+                return $irregular[$token];
+            }
+
+            if (! preg_match('/^[a-z]{4,}$/', $token)) {
+                return preg_replace('/^([\x{0621}-\x{064A}]{3,})(?:ات|ين|ه|ا)$/u', '$1', $token);
+            }
+
+            $token = preg_replace('/(?<![sui])s$/', '', $token);
+            $short = preg_replace('/^(?=.*[aeiouy].*(?:ing|ed)$)([a-z]{3,})(?:ing|ed)$/', '$1', $token);
+            // running -> run
+            $token = $short !== $token ? preg_replace('/([^aeiouylsz])\1$/', '$1', $short) : $token;
+
+            return preg_replace(['/^([a-z]{3,})e$/', '/^([a-z]{3,})y$/'], ['$1', '$1i'], $token);
+        }, $tokens);
+    }
+
     public static function key(?string $text): string
     {
         return implode(' ', self::tokens($text));

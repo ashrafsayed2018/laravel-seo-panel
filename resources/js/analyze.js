@@ -1,5 +1,5 @@
 import rules from '../checks.json' with { type: 'json' }
-import { findPhrase, tokens, words as wordsOf } from './normalize.js'
+import { countAny, findPhrase, forms, tokens, words as wordsOf } from './normalize.js'
 
 const { limits } = rules
 
@@ -29,6 +29,7 @@ const spaces = (text) => text.split(/\s+/).filter(Boolean)
 const countWords = (text) => spaces(text).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
 
 const headingsOf = (html) => [...html.matchAll(/<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/gi)].map((m) => toText(m[1]))
+const formsOf = (text) => forms(tokens(text))
 const includesAll = (list, words) => words.length > 0 && words.every((w) => list.includes(w))
 
 const HEADING = /<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi
@@ -59,7 +60,7 @@ const isTransition = (sentence) => {
 }
 
 /** The phrase repeated most often inside sentences, not counting phrases with the keyword. */
-const mostRepeated = (sentences, kw) => {
+const mostRepeated = (sentences, phrases) => {
     const size = limits.repetition_words
     const found = new Map()
     sentences.forEach((sentence, s) => {
@@ -73,7 +74,7 @@ const mostRepeated = (sentences, kw) => {
     })
     let best = { n: 0, text: '' }
     for (const [text, { n }] of found) {
-        if (n >= limits.repetition.ok && n > best.n && !findPhrase(tokens(text), kw).count) best = { n, text }
+        if (n >= limits.repetition.ok && n > best.n && !countAny(formsOf(text), phrases)) best = { n, text }
     }
     return best
 }
@@ -88,14 +89,17 @@ const statusOf = (value) => (value === 1 ? 'good' : value > 0 ? 'ok' : 'bad')
  *
  * checks: scored in this ruleset. tips: never change the score. readability: a separate score.
  */
-export const analyze = ({ keyword, title, slug, description, html, host, conflicts = [] }, ruleset = 1) => {
+export const analyze = ({ keyword, synonyms = [], title, slug, description, html, host, conflicts = [] }, ruleset = 1) => {
     title = (title ?? '').trim()
     description = (description ?? '').trim()
     html = html ?? ''
     host = host ?? ''
 
     const weights = rules.rulesets[ruleset] ?? rules.rulesets[1]
-    const kw = tokens(keyword)
+    const exact = tokens(keyword)
+    const kw = forms(exact)
+    // Synonyms count in the texts, but the title and the address need the keyword itself
+    const phrases = kw.length ? [kw, ...synonyms.map(formsOf).filter((phrase) => phrase.length)] : []
     const text = toText(html)
     const words = countWords(text)
     const checks = []
@@ -110,26 +114,31 @@ export const analyze = ({ keyword, title, slug, description, html, host, conflic
         score += weight * value
         checks.push(check)
     }
-    const has = (value) => findPhrase(tokens(value), kw).count > 0
-    const phraseValue = (value) => (has(value) ? 1 : includesAll(tokens(value), kw) ? 0.5 : 0)
-    const best = (values) => Math.max(0, ...values.map(phraseValue))
+    const phraseValue = (value, wanted = phrases) => {
+        const list = formsOf(value)
+        return Math.max(0, ...wanted.map((phrase) => (findPhrase(list, phrase).count ? 1 : includesAll(list, phrase) ? 0.5 : 0)))
+    }
+    const best = (values) => Math.max(0, ...values.map((value) => phraseValue(value)))
     const alts = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => attr(m[0], 'alt').trim())
 
     if (kw.length) {
         const body = tokens(text)
-        const inTitle = findPhrase(tokens(title), kw)
-        const count = findPhrase(body, kw).count
-        const density = body.length ? (count * kw.length * 100) / body.length : 0
+        const bodyForms = forms(body)
+        const inTitle = findPhrase(formsOf(title), kw)
+        // Only the exact keyword can be used too often
+        const repeats = findPhrase(body, exact).count
+        const density = body.length ? (repeats * exact.length * 100) / body.length : 0
+        const count = Math.max(findPhrase(bodyForms, kw).count, countAny(bodyForms, phrases))
 
-        add('kw_title', phraseValue(title))
+        add('kw_title', phraseValue(title, [kw]))
         add('kw_title_start', inTitle.first < 0 ? 0 : inTitle.first <= 2 ? 1 : 0.5)
         add('kw_description', phraseValue(description))
-        add('kw_slug', phraseValue((slug ?? '').replace(/-/g, ' ')))
+        add('kw_slug', phraseValue((slug ?? '').replace(/-/g, ' '), [kw]))
         add('kw_intro', phraseValue(spaces(text).slice(0, limits.intro_words).join(' ')))
         add('kw_heading', best(headingsOf(html)))
         // Long phrases weigh more words, so allow at least 3 uses before calling it stuffing
-        const stuffed = count > 3 && density > 4
-        add(stuffed ? 'kw_stuffing' : 'kw_usage', stuffed || !count ? 0 : count >= 2 ? 1 : 0.5, count)
+        const stuffed = repeats > 3 && density > 4
+        add(stuffed ? 'kw_stuffing' : 'kw_usage', stuffed || !count ? 0 : count >= 2 ? 1 : 0.5, stuffed ? repeats : count)
         const strong = conflicts.some((c) => c.type !== 'title')
         add('kw_unique', strong ? 0 : conflicts.length ? 0.5 : 1, conflicts.length)
     }
@@ -172,7 +181,7 @@ export const analyze = ({ keyword, title, slug, description, html, host, conflic
     add('price_info', hasPrice(text) ? 1 : 0.5)
 
     const sentences = sentencesOf(html)
-    const repeated = mostRepeated(sentences, kw)
+    const repeated = mostRepeated(sentences, phrases)
     add('repetition', !words || repeated.n >= limits.repetition.bad ? 0 : repeated.n ? 0.5 : 1, repeated.n, { text: repeated.text })
 
     return { score: Math.round(score), checks, tips, readability: readability(html, sentences, words) }
@@ -206,13 +215,13 @@ const readability = (html, sentences, words) => {
  */
 export const analyzeSecondary = ({ keywords, primary, html }) => {
     const main = tokens(primary).join(' ')
-    const body = tokens(toText(html ?? ''))
-    const headings = headingsOf(html ?? '').map(tokens)
+    const body = formsOf(toText(html ?? ''))
+    const headings = headingsOf(html ?? '').map(formsOf)
 
     return keywords.map((keyword) => {
-        const kw = tokens(keyword)
+        const kw = formsOf(keyword)
         const result = (id, status) => ({ keyword, id, status })
-        if (kw.join(' ') === main) return result('same_as_primary', 'bad')
+        if (tokens(keyword).join(' ') === main) return result('same_as_primary', 'bad')
         if (headings.some((h) => findPhrase(h, kw).count)) return result('in_heading', 'good')
         if (findPhrase(body, kw).count) return result('in_content', 'good')
         // Words must be close enough to belong together, not anywhere in a long article

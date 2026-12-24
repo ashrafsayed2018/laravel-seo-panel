@@ -28,14 +28,16 @@ class SeoScore
 
             return self::readFields($model, $fields[$field] ?? config("seo-panel.fields.{$field}"), $locale);
         };
-        $keyword = (string) ($model->relationLoaded('focusKeywords')
-            ? $model->getRelation('focusKeywords')->firstWhere('locale', $locale)?->keyword
-            : $model->focusKeyword($locale));
+        $row = $model->relationLoaded('focusKeywords')
+            ? $model->getRelation('focusKeywords')->firstWhere('locale', $locale)
+            : $model->focusKeywords()->where('locale', $locale)->first();
+        $keyword = (string) $row?->keyword;
         // Google sees the SEO title when there is one
         $seoTitle = (config('seo-panel.meta') && method_exists($model, 'seoMetaFor') ? (string) $model->seoMetaFor($locale)?->title : '') ?: $read('seo_title');
 
         return [
             'keyword' => $keyword,
+            'synonyms' => $row?->synonyms ?? [],
             'title' => $seoTitle !== '' ? $seoTitle : $read('title'),
             'slug' => $read('slug'),
             'description' => $read('description'),
@@ -56,7 +58,10 @@ class SeoScore
     /**
      * checks: scored in this ruleset. tips: never change the score. readability: a separate score.
      *
-     * @param  array{keyword?: ?string, title?: ?string, slug?: ?string, description?: ?string, html?: ?string, host?: ?string, conflicts?: array}  $input
+     * Other forms of the keyword's words count (غسالة, غسالات). Synonyms count in the texts,
+     * but the title and the address need the keyword itself.
+     *
+     * @param  array{keyword?: ?string, synonyms?: list<string>, title?: ?string, slug?: ?string, description?: ?string, html?: ?string, host?: ?string, conflicts?: array}  $input
      * @param  int|null  $ruleset  defaults to seo-panel.ruleset
      * @return array{score: int, checks: list<array{id: string, status: string, n: int|string}>, tips: list<array{id: string, status: string, n: int|string}>, readability: array{score: ?int, checks: list<array{id: string, status: string, n: int}>}}
      */
@@ -69,7 +74,10 @@ class SeoScore
         $host = (string) ($input['host'] ?? '');
         $conflicts = $input['conflicts'] ?? [];
 
-        $kw = KeywordNormalizer::tokens($input['keyword'] ?? '');
+        $exact = KeywordNormalizer::tokens($input['keyword'] ?? '');
+        $kw = KeywordNormalizer::forms($exact);
+        $synonyms = array_filter(array_map(fn ($synonym) => self::forms(is_string($synonym) ? $synonym : ''), $input['synonyms'] ?? []));
+        $phrases = $kw ? [$kw, ...array_values($synonyms)] : [];
         $text = Html::toText($html);
         $words = Html::countWords($text);
         $checks = $tips = [];
@@ -87,35 +95,36 @@ class SeoScore
             $score += $weight * $value;
             $checks[] = $check;
         };
-        $phraseValue = function (string $value) use ($kw): float {
-            $tokens = KeywordNormalizer::tokens($value);
-            if (self::findPhrase($tokens, $kw)['count'] > 0) {
-                return 1;
-            }
+        $phraseValue = function (string $value, array $phrases): float {
+            $tokens = self::forms($value);
+            $values = array_map(fn ($phrase) => self::findPhrase($tokens, $phrase)['count'] ? 1 : (array_diff($phrase, $tokens) ? 0 : 0.5), $phrases);
 
-            return $kw && ! array_diff($kw, $tokens) ? 0.5 : 0;
+            return max([0, ...$values]);
         };
-        $best = fn (array $values): float => max([0, ...array_map($phraseValue, $values)]);
+        $best = fn (array $values): float => max([0, ...array_map(fn ($value) => $phraseValue($value, $phrases), $values)]);
 
         preg_match_all('/<img\b[^>]*>/i', $html, $images);
         $alts = array_map(fn ($tag) => Html::trim(Html::attr($tag, 'alt')), $images[0]);
 
         if ($kw) {
             $body = KeywordNormalizer::tokens($text);
-            $inTitle = self::findPhrase(KeywordNormalizer::tokens($title), $kw);
-            $count = self::findPhrase($body, $kw)['count'];
-            $density = $body ? ($count * count($kw) * 100) / count($body) : 0;
+            $bodyForms = KeywordNormalizer::forms($body);
+            $inTitle = self::findPhrase(self::forms($title), $kw);
+            // Only the exact keyword can be used too often
+            $repeats = self::findPhrase($body, $exact)['count'];
+            $density = $body ? ($repeats * count($exact) * 100) / count($body) : 0;
+            $count = max(self::findPhrase($bodyForms, $kw)['count'], self::countAny($bodyForms, $phrases));
             preg_match_all('/<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/i', $html, $headings);
 
-            $add('kw_title', $phraseValue($title));
+            $add('kw_title', $phraseValue($title, [$kw]));
             $add('kw_title_start', $inTitle['first'] < 0 ? 0 : ($inTitle['first'] <= 2 ? 1 : 0.5));
-            $add('kw_description', $phraseValue($description));
-            $add('kw_slug', $phraseValue(str_replace('-', ' ', (string) ($input['slug'] ?? ''))));
-            $add('kw_intro', $phraseValue(implode(' ', array_slice(Html::spaces($text), 0, Checks::limit('intro_words')))));
+            $add('kw_description', $phraseValue($description, $phrases));
+            $add('kw_slug', $phraseValue(str_replace('-', ' ', (string) ($input['slug'] ?? '')), [$kw]));
+            $add('kw_intro', $phraseValue(implode(' ', array_slice(Html::spaces($text), 0, Checks::limit('intro_words'))), $phrases));
             $add('kw_heading', $best(array_map(Html::toText(...), $headings[1])));
             // Long phrases weigh more words, so allow at least 3 uses before calling it stuffing
-            $stuffed = $count > 3 && $density > 4;
-            $add($stuffed ? 'kw_stuffing' : 'kw_usage', $stuffed || ! $count ? 0 : ($count >= 2 ? 1 : 0.5), $count);
+            $stuffed = $repeats > 3 && $density > 4;
+            $add($stuffed ? 'kw_stuffing' : 'kw_usage', $stuffed || ! $count ? 0 : ($count >= 2 ? 1 : 0.5), $stuffed ? $repeats : $count);
             $strong = (bool) array_filter($conflicts, fn ($c) => ($c['type'] ?? null) !== 'title');
             $add('kw_unique', $strong ? 0 : ($conflicts ? 0.5 : 1), count($conflicts));
         }
@@ -167,7 +176,7 @@ class SeoScore
         $add('price_info', self::hasPrice($text) ? 1 : 0.5);
 
         $sentences = Html::sentences($html);
-        $repeated = self::mostRepeated($sentences, $kw);
+        $repeated = self::mostRepeated($sentences, $phrases);
         $add('repetition', ! $words || $repeated['n'] >= Checks::limit('repetition')['bad'] ? 0 : ($repeated['n'] ? 0.5 : 1), $repeated['n'], ['text' => $repeated['text']]);
 
         return ['score' => self::round($score), 'checks' => $checks, 'tips' => $tips, 'readability' => self::readability($html, $sentences, $words)];
@@ -221,7 +230,7 @@ class SeoScore
     }
 
     /** The phrase repeated most often inside sentences, not counting phrases with the keyword. */
-    private static function mostRepeated(array $sentences, array $kw): array
+    private static function mostRepeated(array $sentences, array $phrases): array
     {
         $size = Checks::limit('repetition_words');
         $found = [];
@@ -238,7 +247,7 @@ class SeoScore
 
         $best = ['n' => 0, 'text' => ''];
         foreach ($found as $text => [$n]) {
-            if ($n >= Checks::limit('repetition')['ok'] && $n > $best['n'] && ! self::findPhrase(KeywordNormalizer::tokens($text), $kw)['count']) {
+            if ($n >= Checks::limit('repetition')['ok'] && $n > $best['n'] && ! self::countAny(self::forms($text), $phrases)) {
                 $best = ['n' => $n, 'text' => $text];
             }
         }
@@ -294,5 +303,26 @@ class SeoScore
         }
 
         return compact('count', 'first');
+    }
+
+    /** @return list<string> */
+    private static function forms(string $text): array
+    {
+        return KeywordNormalizer::forms(KeywordNormalizer::tokens($text));
+    }
+
+    /** How many times any of the phrases appears. Words shared by two phrases are counted once. */
+    private static function countAny(array $haystack, array $phrases): int
+    {
+        $count = 0;
+        for ($i = 0; $i < count($haystack); $i++) {
+            $found = array_filter($phrases, fn ($phrase) => array_slice($haystack, $i, count($phrase)) === $phrase);
+            if ($found) {
+                $count++;
+                $i += max(array_map(count(...), $found)) - 1;
+            }
+        }
+
+        return $count;
     }
 }

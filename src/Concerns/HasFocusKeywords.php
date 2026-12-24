@@ -45,12 +45,19 @@ trait HasFocusKeywords
         return $this->focusKeywords()->where('locale', $locale)->first()?->secondary ?? [];
     }
 
+    /** @return list<string> */
+    public function keywordSynonyms(string $locale): array
+    {
+        return $this->focusKeywords()->where('locale', $locale)->first()?->synonyms ?? [];
+    }
+
     /**
-     * An empty keyword removes the record, including its secondary keywords.
+     * An empty keyword removes the record, including everything saved with it.
      *
      * @param  array<mixed>|null  $secondary  null keeps the saved secondary keywords
+     * @param  array<mixed>|null  $synonyms  other words for the same thing. null keeps the saved ones
      */
-    public function setFocusKeyword(string $locale, ?string $keyword, ?array $secondary = null): void
+    public function setFocusKeyword(string $locale, ?string $keyword, ?array $secondary = null, ?array $synonyms = null): void
     {
         $keyword = trim(mb_substr((string) $keyword, 0, 120));
         $this->unsetRelation('focusKeywords');
@@ -65,6 +72,10 @@ trait HasFocusKeywords
 
         if ($secondary !== null) {
             $values['secondary'] = KeywordNormalizer::uniqueList($secondary, $keyword, (int) config('seo-panel.max_secondary', 4)) ?: null;
+        }
+
+        if ($synonyms !== null) {
+            $values['synonyms'] = KeywordNormalizer::uniqueList($synonyms, $keyword, (int) config('seo-panel.max_synonyms', 4)) ?: null;
         }
 
         $this->focusKeywords()->updateOrCreate(['locale' => $locale], $values);
