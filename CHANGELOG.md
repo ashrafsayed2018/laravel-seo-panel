@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 - unreleased
+## 1.6.0 - 2026-12-24
 
 For apps with many kinds of pages: services, areas, pillars, clusters, tags, service x area pages.
 
