@@ -44,7 +44,7 @@
                             @if($row['queries'])<small dir="auto">{{ $t('queries') }}: {{ implode(app()->getLocale() === 'ar' ? '، ' : ', ', array_column($row['queries'], 'query')) }}</small>@endif
                         </td>
                         <td>@if($row['score'] !== null)<span class="seo-score {{ $row['score'] >= $good ? 'is-good' : 'is-bad' }}" dir="ltr">{{ $row['score'] }}%</span>@else<span aria-label="{{ $t('show.unscored') }}">–</span>@endif</td>
-                        <td dir="ltr">{{ $row['readability'] !== null ? $row['readability'].'%' : '–' }}</td>
+                        <td><bdi dir="ltr">{{ $row['readability'] !== null ? $row['readability'].'%' : '–' }}</bdi></td>
                         <td>{{ count($row['issues']) }}</td>
                         @if($hasStats)<td>{{ $row['clicks'] !== null ? number_format($row['clicks']) : '–' }}</td><td>{{ $row['impressions'] !== null ? number_format($row['impressions']) : '–' }}</td><td>{{ $row['position'] ?? '–' }}</td>@endif
                     </tr>

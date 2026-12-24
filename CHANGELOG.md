@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 - unreleased
+
+Run `php artisan migrate`, then `php artisan seo-panel:rescore`. No score goes down.
+
+- Word forms: غسالة and غسالات, كرسي and كراسي, repair and repairing now count as the same word. The "used too often" check and the duplicate check still compare the exact keyword.
+- Synonyms: up to 4 other words for the focus keyword (`max_synonyms`). They count in the description, introduction, subheadings, content and alt texts. The title and URL still need the keyword itself.
+- `<livewire:seo-panel.redirects />`: list, search, add and remove redirects, paste many at once, and download them as CSV. For apps that use the package's `redirects`.
+- Deleted pages appear first in the 404 screen with their title, ready to redirect. Also sent as the event `SeoPageDeleted`. They leave the list when the page is restored.
+- "Important page" checkbox. The dashboard lists important pages whose title, description and text did not change for 6 months (`stale_after_months`).
+- Fixed: the readability column of the dashboard was not under its heading in Arabic.
+
 ## 1.6.0 - 2026-12-24
 
 For apps with many kinds of pages: services, areas, pillars, clusters, tags, service x area pages.

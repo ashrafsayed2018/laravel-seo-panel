@@ -193,6 +193,14 @@ Word order matters. Singular and plural forms, and synonyms, are treated as diff
 - **FR-52** A model's `seoUrl($locale)` replaces the `url` pattern everywhere. Its relations are loaded together.
 - **FR-53** `seo-panel:scan` prints settings and changes no file and no data. It leaves out tables without a page.
 
+### 4.10 Words, redirects and upkeep
+
+- **FR-54** Compare the focus keyword by word form. Count keyword stuffing and find duplicates with the exact words only, so word forms never lower a score.
+- **FR-55** Synonyms count everywhere except in the title and the URL. Words shared by two phrases are counted once.
+- **FR-56** The redirect screen accepts only addresses of this site, makes no chains or loops, and takes at most 2,000 pasted lines. Lines it cannot use stay in the box.
+- **FR-57** A deleted public page is listed once per language until it is redirected, removed, restored, or its address is used again. A full 404 log removes ordinary rows first.
+- **FR-58** A page is stale when it is marked important and its title, description and content are unchanged for `stale_after_months`. View counters and other columns do not count as a change.
+
 ## 5. Data model
 
 The package creates six tables and does not change the app's tables.
@@ -208,6 +216,8 @@ The package creates six tables and does not change the app's tables.
 | `keyword` | string(120) | As typed |
 | `keyword_key` | string(120) | Normalized copy used for matching |
 | `secondary` | json, nullable | List of secondary keywords |
+| `synonyms` | json, nullable | Other words for the keyword |
+| `important` | boolean | Marked by the writer |
 | `created_at`, `updated_at` | timestamp | |
 
 Indexes:
@@ -224,11 +234,11 @@ Indexes:
 
 ### `seo_scores`
 
-`model_type`, `model_id`, `locale`, `score`, `readability`, `ruleset`, `issues` (json) and timestamps. Unique on model and `locale`. The dashboard ignores rows of another ruleset.
+`model_type`, `model_id`, `locale`, `score`, `readability`, `ruleset`, `issues` (json), `content_hash`, `content_changed_at` and timestamps. Unique on model and `locale`. The dashboard ignores rows of another ruleset.
 
 ### `seo_not_found`
 
-`path_hash` (unique), `path`, `hits`, `referer` (without its query) and `last_seen_at`.
+`path_hash` (unique), `path`, `hits`, `referer` (without its query), `last_seen_at` and `title` (only for deleted pages).
 
 ### `seo_search_stats`
 
@@ -255,8 +265,8 @@ There are no foreign keys, because some tables are polymorphic. Deleting rows wi
 | `<x-seo-schema :model="$article" :types="['faq']" />` | Structured data |
 | `<x-seo-sitemap-images>`, `Sitemap::includes()`, `Sitemap::images()` | Parts for the app's sitemap |
 | `$model->storeSeoScores()` | Calculate and store the scores |
-| `<livewire:seo-panel.dashboard />`, `bulk-editor`, `not-found`, `orphans` | Admin screens |
-| `SeoSlugChanged`, `RedirectRequested` | Events for the app's own redirects |
+| `<livewire:seo-panel.dashboard />`, `bulk-editor`, `not-found`, `orphans`, `redirects` | Admin screens |
+| `SeoSlugChanged`, `SeoPageDeleted`, `RedirectRequested` | Events for the app's own redirects |
 | `seo-panel:scan`, `seo-panel:rescore`, `seo-panel:search-console` | Commands |
 | `seoUrl($locale)` on a model, `seoPanelFields()` on a form | Optional methods the app can add |
 | `Contracts\WritingAssistant`, `Contracts\SearchConsole` | Bind your own class to use another service |
@@ -275,6 +285,8 @@ File: `config/seo-panel.php`
 |---|---|
 | `locales` | Content languages, for example `['ar', 'en']` |
 | `max_secondary` | Secondary keywords allowed. `0` hides the field |
+| `max_synonyms` | Synonyms allowed. `0` hides the field |
+| `stale_after_months` | When an important page counts as not updated. Default 6 |
 | `fields` | Livewire property names. `{locale}` is replaced with the language |
 | `preview_path` | URL path shown before the slug, per language |
 | `sources` | Content models for the duplicate check, head tags and redirects |

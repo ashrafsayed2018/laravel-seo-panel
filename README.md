@@ -234,6 +234,7 @@ Gate::define('seo-panel', fn (User $user) => $user->hasRole('admin'));
 <livewire:seo-panel.bulk-editor />
 <livewire:seo-panel.not-found />
 <livewire:seo-panel.orphans />
+<livewire:seo-panel.redirects />
 ```
 
 - Run `php artisan seo-panel:rescore` once, and schedule it daily: `Schedule::command('seo-panel:rescore')->dailyAt('03:10')`. Pages saved with the panel are scored right away.
@@ -351,6 +352,20 @@ if (! $article->is_published && $low = $article->lowSeoScores()) {
 ```
 
 `validateSeoScore(80, ['ar'])` sets another minimum or checks only some languages. When the score is too low, the save stops and a message appears under that language's panel.
+
+## Word forms and synonyms
+
+Singular and plural of a word count as the same word, in Arabic and English. Regular endings are handled by rules; irregular plurals such as كرسي / كراسي come from the list `word_forms` in `resources/checks.json`. The rules are simple on purpose, so a rare word can be missed.
+
+Synonyms are for other words with the same meaning, e.g. صيانة غسالات for تصليح غسالات. Use secondary keywords for related but different searches.
+
+## Deleted pages and important pages
+
+When a public page is deleted, its addresses appear in `<livewire:seo-panel.not-found />`, where you can redirect them. This needs `redirects`, `not_found.enabled`, or a listener for `RedirectRequested`. The event `SeoPageDeleted` (`model`, `locale`, `path`, `title`) is always sent. Deleting with the query builder sends nothing.
+
+`<livewire:seo-panel.redirects />` manages the package's own redirects. Apps with their own redirect table do not need it.
+
+Writers can mark a page as important. The dashboard then shows when its text has not changed for `stale_after_months`. Run `seo-panel:rescore` daily, so changes made outside the panel are noticed.
 
 ## Many tables with different columns
 

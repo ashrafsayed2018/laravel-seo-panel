@@ -28,13 +28,13 @@
     @endif
 
     <div class="seo-screen__scroll">
-        <table>
+        <table class="is-compact">
             <thead><tr><th scope="col">{{ $t('old_address') }}</th><th scope="col">{{ $t('new_address') }}</th><th></th></tr></thead>
             <tbody>
                 @forelse($rows as $row)
                     <tr wire:key="redirect-{{ $row->id }}">
-                        <td dir="ltr">{{ $row->from_path }}</td>
-                        <td dir="ltr">{{ $row->to_path }}</td>
+                        <td><bdi dir="ltr">{{ $row->from_path }}</bdi></td>
+                        <td><bdi dir="ltr">{{ $row->to_path }}</bdi></td>
                         <td><button type="button" wire:click="remove({{ $row->id }})" wire:confirm="{{ $t('remove_confirm') }}" aria-label="{{ $t('ignore') }}: {{ $row->from_path }}">{{ $t('ignore') }}</button></td>
                     </tr>
                 @empty

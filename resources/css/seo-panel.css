@@ -110,3 +110,9 @@
 .seo-screen__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem;min-width:0;overflow-wrap:anywhere}
 .seo-screen__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
 .seo-screen .is-error,.seo-screen small.is-bad{color:#b91c1c}
+.seo-screen .is-compact td{min-width:0;overflow-wrap:anywhere}
+.seo-screen .is-compact td:last-child{width:1%;white-space:nowrap;overflow-wrap:normal}
+.seo-screen form>label{display:grid;gap:.25rem}
+.seo-screen details form{display:grid;gap:.75rem;margin-top:.75rem}
+.seo-screen textarea{width:100%}
+.seo-panel__input+div>.seo-panel__label,.seo-panel__note+div>.seo-panel__label{margin-top:.75rem}

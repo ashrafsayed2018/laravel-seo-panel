@@ -14,7 +14,7 @@ Steps for a developer or an AI coding assistant working inside a Laravel app. Do
 Add the repository to `composer.json` (see the README), then:
 
 ```bash
-composer require ashraf/laravel-seo-panel:^1.6
+composer require ashraf/laravel-seo-panel:^1.7
 php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
