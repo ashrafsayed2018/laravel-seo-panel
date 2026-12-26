@@ -23,6 +23,9 @@ return [
     // The bulk editor refuses a change that takes a published page below score_required
     'bulk_enforces_score' => true,
 
+    // Users with this role see <livewire:seo-panel.switch />, which turns the panel on and off for everyone
+    'switch_role' => 'admin',
+
     /*
      | 1: the 13 original checks. The newer checks are shown as tips and never change the score.
      | 2: also scores headings, long sections, link texts, keyword in alt text and repeated phrases.

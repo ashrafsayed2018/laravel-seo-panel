@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Livewire;
 
 use Ashraf\SeoPanel\Contracts\WritingAssistant;
 use Ashraf\SeoPanel\Models\SeoMeta;
+use Ashraf\SeoPanel\SeoPanel;
 use Ashraf\SeoPanel\Support\Checks;
 use Ashraf\SeoPanel\Support\ConflictFinder;
 use Ashraf\SeoPanel\Support\Html;
@@ -135,7 +136,7 @@ trait WithSeoPanel
         $fail = fn (string $key) => ['suggestions' => [], 'error' => __("seo-panel::panel.ai_errors.{$key}")];
         $limit = ['title' => 'title_length', 'description' => 'description_length'][$field] ?? null;
 
-        if (! config('seo-panel.ai.enabled') || $limit === null || ! in_array($locale, config('seo-panel.locales', []), true)) {
+        if (! SeoPanel::enabled() || ! config('seo-panel.ai.enabled') || $limit === null || ! in_array($locale, config('seo-panel.locales', []), true)) {
             return $fail('unavailable');
         }
 
@@ -212,6 +213,11 @@ trait WithSeoPanel
      */
     public function validateSeoScore(?int $min = null, ?array $locales = null): void
     {
+        // Nobody can improve a score they cannot see
+        if (! SeoPanel::enabled()) {
+            return;
+        }
+
         $min ??= (int) config('seo-panel.score_required', 90);
         $errors = [];
 

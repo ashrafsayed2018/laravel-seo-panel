@@ -14,7 +14,7 @@ Steps for a developer or an AI coding assistant working inside a Laravel app. Do
 Add the repository to `composer.json` (see the README), then:
 
 ```bash
-composer require ashraf/laravel-seo-panel:^1.7
+composer require ashraf/laravel-seo-panel:^1.8
 php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
@@ -72,6 +72,8 @@ When all forms extend one base class, do this once there, and only for models in
 A property set only by JavaScript must reach Livewire while the writer types (`$wire.set('content_ar', html, false)`), or the content checks stay old.
 
 If a form keeps changes as a draft copy, call `saveFocusKeywords()` where the draft is applied to the live record.
+
+Put `<livewire:seo-panel.switch />` on the admin's settings page. Only users with the role `admin` see it. If the app uses another role name, set `switch_role`.
 
 ## 6. TinyMCE
 

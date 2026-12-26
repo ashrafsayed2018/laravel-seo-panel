@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 - unreleased
+
+Run `php artisan migrate` after updating.
+
+- `<livewire:seo-panel.switch />`: a button that turns the panel on and off for everyone. Only users with the `admin` role see it and can use it (`switch_role`).
+- Off hides the panel and the score badge, and pauses the publish rule, the bulk editor's score rule and AI suggestions. Saved keywords, SEO settings, head tags and redirects are not affected.
+- `SeoPanel::enabled()` tells your own code whether the panel is on.
+
+## 1.7.1 - 2026-12-24
+
+Same code as 1.7.0, whose tag pointed at an older commit.
+
 ## 1.7.0 - 2026-12-24
 
 Run `php artisan migrate`, then `php artisan seo-panel:rescore`. No score goes down.

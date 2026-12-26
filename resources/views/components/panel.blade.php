@@ -1,5 +1,6 @@
 @props(['locale' => config('seo-panel.locales.0'), 'fields' => [], 'path' => null])
 
+@if(\Ashraf\SeoPanel\SeoPanel::enabled())
 @php
     $rtl = in_array($locale, ['ar', 'fa', 'ur', 'he'], true);
     $dir = $rtl ? 'rtl' : 'ltr';
@@ -199,4 +200,5 @@
 {{-- Outside the wire:ignore section so Livewire can show and clear it --}}
 @if(isset($errors) && $errors->has('seoScore.'.$locale))
     <p class="seo-panel__error" role="alert" dir="{{ $dir }}" data-seo-score-error="{{ $locale }}">{{ $errors->first('seoScore.'.$locale) }}</p>
+@endif
 @endif

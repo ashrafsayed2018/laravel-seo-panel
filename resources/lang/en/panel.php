@@ -251,6 +251,11 @@ return [
         'repetition' => 'Repeated phrases',
     ],
     'screens' => [
+        'on' => 'On',
+        'off' => 'Off',
+        'switch_on' => 'Writers see the panel and the scores, and the publish rule applies.',
+        'switch_off' => 'The panel and scores are hidden, and pages can be published with any score. Saved keywords and the public site are not affected.',
+        'switch_confirm' => 'Turn the SEO panel off for everyone? Pages can then be published with any score.',
         'redirects' => 'Redirects',
         'search_address' => 'Search addresses',
         'export' => 'Download CSV',

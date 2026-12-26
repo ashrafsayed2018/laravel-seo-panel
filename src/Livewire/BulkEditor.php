@@ -3,6 +3,7 @@
 namespace Ashraf\SeoPanel\Livewire;
 
 use Ashraf\SeoPanel\Models\SeoMeta;
+use Ashraf\SeoPanel\SeoPanel;
 use Ashraf\SeoPanel\Support\ScoreTooLow;
 use Ashraf\SeoPanel\Support\Source;
 use Illuminate\Contracts\View\View;
@@ -66,7 +67,7 @@ class BulkEditor extends Component
                 $after = $model->seoScore($locale);
                 $required = (int) config('seo-panel.score_required', 90);
 
-                if (config('seo-panel.bulk_enforces_score', true) && $source->isPublic($model->getAttributes()) && $before >= $required && $after < $required) {
+                if (SeoPanel::enabled() && config('seo-panel.bulk_enforces_score', true) && $source->isPublic($model->getAttributes()) && $before >= $required && $after < $required) {
                     throw new ScoreTooLow(__('seo-panel::panel.screens.score_drop', ['score' => $after, 'min' => $required]));
                 }
 

@@ -12,6 +12,7 @@ use Ashraf\SeoPanel\Livewire\BulkEditor;
 use Ashraf\SeoPanel\Livewire\Dashboard;
 use Ashraf\SeoPanel\Livewire\NotFoundLog;
 use Ashraf\SeoPanel\Livewire\OrphanPages;
+use Ashraf\SeoPanel\Livewire\PanelSwitch;
 use Ashraf\SeoPanel\Livewire\Redirects;
 use Ashraf\SeoPanel\Services\ClaudeAssistant;
 use Ashraf\SeoPanel\Services\GoogleSearchConsole;
@@ -28,6 +29,7 @@ class SeoPanelServiceProvider extends ServiceProvider
 
         // Rows read by ConflictFinder, kept for one request or queue job
         $this->app->scoped('seo-panel.rows', fn () => new \ArrayObject);
+        $this->app->scoped('seo-panel.state', fn () => new \ArrayObject);
 
         $this->app->bindIf(WritingAssistant::class, ClaudeAssistant::class);
         $this->app->bindIf(SearchConsole::class, GoogleSearchConsole::class);
@@ -57,6 +59,8 @@ class SeoPanelServiceProvider extends ServiceProvider
         Livewire::component('seo-panel.not-found', NotFoundLog::class);
         Livewire::component('seo-panel.orphans', OrphanPages::class);
         Livewire::component('seo-panel.redirects', Redirects::class);
+        // Turns the panel on and off. Only for the role in seo-panel.switch_role.
+        Livewire::component('seo-panel.switch', PanelSwitch::class);
 
         // Does nothing unless seo-panel.redirects or seo-panel.not_found.enabled is true
         $kernel = $this->app->make(Kernel::class);

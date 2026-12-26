@@ -4,6 +4,7 @@ namespace Ashraf\SeoPanel\Concerns;
 
 use Ashraf\SeoPanel\Models\FocusKeyword;
 use Ashraf\SeoPanel\Models\SeoScoreRecord;
+use Ashraf\SeoPanel\SeoPanel;
 use Ashraf\SeoPanel\Support\ConflictFinder;
 use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\PageRemoval;
@@ -141,13 +142,18 @@ trait HasFocusKeywords
     }
 
     /**
-     * Languages whose saved score is too low to publish. Empty when all are high enough.
+     * Languages whose saved score is too low to publish. Empty when all are high enough,
+     * or while the panel is switched off.
      *
      * @param  list<string>|null  $locales  defaults to every language in the config
      * @return array<string, int> locale => score
      */
     public function lowSeoScores(?int $min = null, ?array $locales = null): array
     {
+        if (! SeoPanel::enabled()) {
+            return [];
+        }
+
         $min ??= (int) config('seo-panel.score_required', 90);
         $scores = [];
 

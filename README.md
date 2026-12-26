@@ -44,7 +44,7 @@ php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
 
-This creates the tables `seo_focus_keywords`, `seo_meta`, `seo_redirects`, `seo_scores`, `seo_not_found` and `seo_search_stats`. Your own tables are not changed.
+This creates the tables `seo_focus_keywords`, `seo_meta`, `seo_redirects`, `seo_scores`, `seo_not_found`, `seo_search_stats` and `seo_settings`. Your own tables are not changed.
 
 ## Set up
 
@@ -352,6 +352,26 @@ if (! $article->is_published && $low = $article->lowSeoScores()) {
 ```
 
 `validateSeoScore(80, ['ar'])` sets another minimum or checks only some languages. When the score is too low, the save stops and a message appears under that language's panel.
+
+## Turn the panel on and off
+
+Put this on a settings page of your admin:
+
+```blade
+<livewire:seo-panel.switch />
+```
+
+Only users with the role `admin` see the button, and the server refuses everyone else. It uses `$user->hasRole('admin')`, or a plain `role` column when the user model has no `hasRole()`. Change the role with `switch_role` in the config. The `seo-panel` gate does not open this button.
+
+| | While it is off |
+|---|---|
+| Panel in the forms, score badge in lists | Hidden |
+| `validateSeoScore()`, `lowSeoScores()`, score rule of the bulk editor | Paused: pages can be published with any score |
+| AI suggestions | Refused |
+| Keywords, synonyms, SEO titles, scores | Kept |
+| Head tags, noindex, schema, redirects, 404 log, admin screens | Not affected |
+
+The choice is stored in the table `seo_settings`. In your own code, use `\Ashraf\SeoPanel\SeoPanel::enabled()`.
 
 ## Word forms and synonyms
 

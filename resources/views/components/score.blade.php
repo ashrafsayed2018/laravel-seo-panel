@@ -1,5 +1,6 @@
 @props(['model', 'locale' => config('seo-panel.locales.0'), 'fields' => []])
 
+@if(\Ashraf\SeoPanel\SeoPanel::enabled())
 @php
     // Same checks as the panel, read from the saved model instead of the Livewire form.
     // Without a keyword the panel still scores the other checks, so the list does too.
@@ -21,3 +22,4 @@
     <span x-text="score === null ? '…' : score + '%'">…</span>
     @if($keyword === '')<span class="seo-score__flag" aria-hidden="true">!</span>@endif
 </span>
+@endif

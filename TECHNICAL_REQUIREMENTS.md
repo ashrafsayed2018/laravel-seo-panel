@@ -201,9 +201,15 @@ Word order matters. Singular and plural forms, and synonyms, are treated as diff
 - **FR-57** A deleted public page is listed once per language until it is redirected, removed, restored, or its address is used again. A full 404 log removes ordinary rows first.
 - **FR-58** A page is stale when it is marked important and its title, description and content are unchanged for `stale_after_months`. View counters and other columns do not count as a change.
 
+### 4.11 Switch
+
+- **FR-59** Only a user with the role in `switch_role` sees the switch. Every press checks the role again on the server.
+- **FR-60** While it is off, hide the panel and the badge, and pause every rule that depends on the score. Keep saved values, and change nothing on the public site.
+- **FR-61** The panel is on until someone switches it off, also before the migration has run.
+
 ## 5. Data model
 
-The package creates six tables and does not change the app's tables.
+The package creates seven tables and does not change the app's tables.
 
 ### `seo_focus_keywords`
 
@@ -244,6 +250,10 @@ Indexes:
 
 `path_hash` (unique), `path`, `clicks`, `impressions`, `position`, `queries` (json) and timestamps. Replaced by every import.
 
+### `seo_settings`
+
+`name` (primary key), `value` and timestamps. Holds `panel`: `on` or `off`.
+
 There are no foreign keys, because some tables are polymorphic. Deleting rows with a direct database query skips the cleanup in FR-4.
 
 ## 6. Public API
@@ -266,6 +276,7 @@ There are no foreign keys, because some tables are polymorphic. Deleting rows wi
 | `<x-seo-sitemap-images>`, `Sitemap::includes()`, `Sitemap::images()` | Parts for the app's sitemap |
 | `$model->storeSeoScores()` | Calculate and store the scores |
 | `<livewire:seo-panel.dashboard />`, `bulk-editor`, `not-found`, `orphans`, `redirects` | Admin screens |
+| `<livewire:seo-panel.switch />`, `SeoPanel::enabled()` | Turn the panel on and off, and read the state |
 | `SeoSlugChanged`, `SeoPageDeleted`, `RedirectRequested` | Events for the app's own redirects |
 | `seo-panel:scan`, `seo-panel:rescore`, `seo-panel:search-console` | Commands |
 | `seoUrl($locale)` on a model, `seoPanelFields()` on a form | Optional methods the app can add |
@@ -292,6 +303,7 @@ File: `config/seo-panel.php`
 | `sources` | Content models for the duplicate check, head tags and redirects |
 | `score_good`, `score_required` | Green limit, and the minimum for `validateSeoScore()`. Both 90 by default |
 | `meta` | Show the page settings. Default `false` |
+| `switch_role` | Role that can turn the panel on and off. Default `admin` |
 | `ruleset` | `1` (default) or `2` |
 | `bulk_enforces_score` | Protect published pages in the bulk editor. Default `true` |
 | `not_found`, `business`, `ai`, `search_console` | Settings of the optional tools |
