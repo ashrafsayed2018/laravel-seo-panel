@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1 - 2026-12-28
+
+Run `php artisan seo-panel:rescore` after updating. No score goes down. No migration needed.
+
+- A published page whose URL does not contain the keyword no longer loses points. The panel shows a tip instead, because a published URL should not be changed for a keyword. Drafts, new pages and a URL that was edited in the form are checked as before.
+- `'slug_fixed' => true` in a `sources` entry does the same for drafts of that table. Use it when the URL is a name, such as an area.
+
 ## 1.8.0 - 2026-12-26
 
 Run `php artisan migrate` after updating.

@@ -16,6 +16,7 @@
         'labels' => \Illuminate\Support\Arr::except(__('seo-panel::panel'), ['screens', 'names']),
         'ruleset' => (int) config('seo-panel.ruleset', 1),
         'imageBase' => rtrim(\Ashraf\SeoPanel\Support\Html::imageUrl('x'), 'x'),
+        'slugFixed' => $form && method_exists($form, 'seoPanelSlugFixed') ? $form->seoPanelSlugFixed($locale) : false,
         'hasMeta' => (bool) config('seo-panel.meta'),
         'maxSynonyms' => (int) config('seo-panel.max_synonyms', 4),
         'max' => (int) config('seo-panel.max_secondary', 4),

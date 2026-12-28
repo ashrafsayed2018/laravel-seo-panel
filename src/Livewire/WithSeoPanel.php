@@ -11,7 +11,9 @@ use Ashraf\SeoPanel\Support\Html;
 use Ashraf\SeoPanel\Support\KeywordNormalizer;
 use Ashraf\SeoPanel\Support\LinkSuggester;
 use Ashraf\SeoPanel\Support\SeoScore;
+use Ashraf\SeoPanel\Support\Source;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -177,6 +179,23 @@ trait WithSeoPanel
         return $clean ? ['suggestions' => $clean, 'error' => null] : $fail('failed');
     }
 
+    /**
+     * The live address (slug) of the page being edited. While the form still has it, a missing
+     * keyword costs no points. true: whatever the form has. false: a new page or a draft.
+     */
+    public function seoPanelSlugFixed(string $locale): bool|string
+    {
+        $class = $this->seoPanelType === null ? null : (Relation::getMorphedModel($this->seoPanelType) ?? $this->seoPanelType);
+        $model = $class && $this->seoPanelId !== null && class_exists($class) ? $class::query()->find($this->seoPanelId) : null;
+        $source = $model ? Source::for($model) : null;
+
+        if (! $source?->slugFixed($model, $locale)) {
+            return false;
+        }
+
+        return ($source->config['slug_fixed'] ?? false) ?: $source->value($model->getAttributes(), 'slug', $locale);
+    }
+
     /** What SeoScore::analyze() needs, from the form as it is now. */
     private function seoPanelInput(string $locale): array
     {
@@ -192,6 +211,7 @@ trait WithSeoPanel
             'synonyms' => $this->synonymsOf($locale),
             'title' => $seoTitle !== '' ? $seoTitle : $read('title'),
             'slug' => $read('slug'),
+            'slug_fixed' => $this->seoPanelSlugFixed($locale),
             'description' => $read('description'),
             'html' => $read('content'),
             'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),

@@ -20,7 +20,7 @@
     "repetition": {"ok": 3, "bad": 4},
     "readability_from": 50
   },
-  "variants": {"kw_stuffing": "kw_usage", "images": "image_alt", "heading_h1": "heading_structure"},
+  "variants": {"kw_slug_fixed": "kw_slug", "kw_stuffing": "kw_usage", "images": "image_alt", "heading_h1": "heading_structure"},
   "groups": {
     "keyword": ["kw_title", "kw_title_start", "kw_description", "kw_slug", "kw_intro", "kw_heading", "kw_usage", "kw_unique", "kw_alt"],
     "search": ["title_length", "description_length"],

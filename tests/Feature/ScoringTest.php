@@ -139,6 +139,7 @@ class ScoringTest extends TestCase
                 $html .= str_replace('%s', $text(mt_rand(0, 9) ? 12 : 260), $tags[mt_rand(0, count($tags) - 1)]);
             }
             $inputs[] = [
+                'slug_fixed' => $i % 3 === 0,
                 'keyword' => mt_rand(0, 4) ? $bits[mt_rand(0, 2)] : '', 'synonyms' => mt_rand(0, 1) ? [$bits[mt_rand(0, 2)], $text(3)] : [], 'title' => $text(9), 'slug' => str_replace(' ', '-', $text(5)), 'description' => $text(20),
                 'html' => $html, 'host' => 'localhost', 'conflicts' => array_fill(0, mt_rand(0, 2), ['type' => ['title', 'keyword'][mt_rand(0, 1)]]),
             ];

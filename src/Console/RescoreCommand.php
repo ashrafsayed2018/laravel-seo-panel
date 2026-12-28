@@ -42,7 +42,7 @@ class RescoreCommand extends Command
 
             $with = array_filter(['focusKeywords', 'seoMeta'], fn ($relation) => method_exists($class, $relation));
 
-            $class::query()->with($with)->chunkById(100, function ($models) use ($source, $current, $ruleset, $required, $save, &$pages, &$drops) {
+            $class::query()->with([...$with, ...($config['with'] ?? [])])->chunkById(100, function ($models) use ($source, $current, $ruleset, $required, $save, &$pages, &$drops) {
                 foreach ($models as $model) {
                     $pages++;
                     $public = $source->isPublic($model->getAttributes());

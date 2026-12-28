@@ -100,6 +100,9 @@ return [
             'ok' => 'The keyword words are in the URL, but not together.',
             'bad' => 'The URL does not contain the focus keyword. Do not change a published URL just for this.',
         ],
+        'kw_slug_fixed' => [
+            'ok' => 'The URL does not contain the focus keyword. This costs no points: keep the address as it is.',
+        ],
         'kw_intro' => [
             'good' => 'Focus keyword is in the first 100 words.',
             'ok' => 'The keyword words are in the introduction, but not together.',

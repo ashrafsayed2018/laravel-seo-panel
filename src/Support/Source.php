@@ -72,6 +72,56 @@ class Source
         return true;
     }
 
+    /**
+     * Whether the address should stay as it is: the saved page is already public at it, or the
+     * source has 'slug_fixed' => true. An address chosen in the save that just ran is not fixed yet.
+     */
+    public function slugFixed(Model $model, string $locale): bool
+    {
+        if ($this->config['slug_fixed'] ?? false) {
+            return true;
+        }
+
+        $values = $model->getAttributes();
+        $where = $this->config['where'] ?? [];
+        $columns = [...$this->columns('slug', $locale), ...array_filter(array_keys($where), is_string(...))];
+
+        foreach ($where as $condition) {
+            if (is_array($condition) && is_string($condition[0] ?? null)) {
+                $columns[] = $condition[0];
+                if (array_key_exists($condition[0], $values) && ! self::meets($values[$condition[0]], array_slice($condition, 1))) {
+                    return false;
+                }
+            }
+        }
+
+        if (! $model->exists || $model->wasRecentlyCreated || $model->wasChanged($columns)
+            || $this->value($values, 'slug', $locale) === '' || ! $this->isPublic($values)) {
+            return false;
+        }
+
+        // Also false in a language that has no public page
+        if ($this->buildsUrl()) {
+            $model->loadMissing($this->config['with'] ?? []);
+
+            return $model->seoUrl($locale) !== null;
+        }
+
+        return true;
+    }
+
+    /** One where condition: [value] or [operator, value]. Others cannot be checked without a query. */
+    private static function meets(mixed $actual, array $condition): bool
+    {
+        $expected = end($condition);
+
+        return match (count($condition) === 1 ? '=' : $condition[0]) {
+            '=' => $actual == $expected,
+            '!=', '<>' => $expected === null ? $actual !== null : $actual !== null && $actual != $expected,
+            default => true,
+        };
+    }
+
     public function url(string $locale, string $slug): ?string
     {
         $pattern = $this->config['url'] ?? null;

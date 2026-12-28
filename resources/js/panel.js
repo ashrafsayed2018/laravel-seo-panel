@@ -34,7 +34,7 @@ const register = () => {
     if (window.__ashrafSeoPanel) return
     window.__ashrafSeoPanel = true
 
-    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, maxSynonyms = 4, good = 90, hasMeta, ruleset = 1, imageBase = '' }) => ({
+    window.Alpine.data('ashrafSeoPanel', ({ lang, rtl, host, path, fields, labels, max, maxSynonyms = 4, good = 90, hasMeta, ruleset = 1, imageBase = '', slugFixed = false }) => ({
         rtl,
         labels,
         device: 'mobile',
@@ -96,6 +96,7 @@ const register = () => {
                     // Google sees the SEO title when there is one
                     title: this.meta.title.trim() || String(read(wire, fields.seo_title)).trim() || String(read(wire, fields.title)),
                     slug: String(read(wire, fields.slug)),
+                    slug_fixed: slugFixed,
                     description: String(read(wire, fields.description)),
                     html: String(read(wire, fields.content)),
                     conflicts: this.conflicts,

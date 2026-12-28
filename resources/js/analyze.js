@@ -89,7 +89,7 @@ const statusOf = (value) => (value === 1 ? 'good' : value > 0 ? 'ok' : 'bad')
  *
  * checks: scored in this ruleset. tips: never change the score. readability: a separate score.
  */
-export const analyze = ({ keyword, synonyms = [], title, slug, description, html, host, conflicts = [] }, ruleset = 1) => {
+export const analyze = ({ keyword, synonyms = [], title, slug, slug_fixed = false, description, html, host, conflicts = [] }, ruleset = 1) => {
     title = (title ?? '').trim()
     description = (description ?? '').trim()
     html = html ?? ''
@@ -133,7 +133,12 @@ export const analyze = ({ keyword, synonyms = [], title, slug, description, html
         add('kw_title', phraseValue(title, [kw]))
         add('kw_title_start', inTitle.first < 0 ? 0 : inTitle.first <= 2 ? 1 : 0.5)
         add('kw_description', phraseValue(description))
-        add('kw_slug', phraseValue((slug ?? '').replace(/-/g, ' '), [kw]))
+        const slugValue = phraseValue((slug ?? '').replace(/-/g, ' '), [kw])
+        if (slugValue < 1 && (slug_fixed === true || (slug && slug_fixed === slug))) {
+            // A live address should stay as it is, so it costs no points
+            score += weights.kw_slug ?? 0
+            tips.push({ id: 'kw_slug_fixed', status: 'ok', n: '' })
+        } else add('kw_slug', slugValue)
         add('kw_intro', phraseValue(spaces(text).slice(0, limits.intro_words).join(' ')))
         add('kw_heading', best(headingsOf(html)))
         // Long phrases weigh more words, so allow at least 3 uses before calling it stuffing

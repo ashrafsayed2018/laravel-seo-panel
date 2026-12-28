@@ -387,6 +387,12 @@ When a public page is deleted, its addresses appear in `<livewire:seo-panel.not-
 
 Writers can mark a page as important. The dashboard then shows when its text has not changed for `stale_after_months`. Run `seo-panel:rescore` daily, so changes made outside the panel are noticed.
 
+## URLs without the keyword
+
+A published URL should stay as it is, so a missing keyword in it is a tip and costs no points. Drafts, new pages and a URL edited in the form still need the keyword. The page counts as published when it meets the `where` conditions of its `sources` entry.
+
+For tables whose URL is only a name (areas, brands), add `'slug_fixed' => true` to the entry. Then drafts of that table do not lose points either.
+
 ## Many tables with different columns
 
 To add the panel to a whole app, by hand or with an AI assistant, follow [docs/add-to-app.md](docs/add-to-app.md).

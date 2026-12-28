@@ -39,12 +39,23 @@ class SeoScore
             'keyword' => $keyword,
             'synonyms' => $row?->synonyms ?? [],
             'title' => $seoTitle !== '' ? $seoTitle : $read('title'),
-            'slug' => $read('slug'),
+            'slug' => $slug = $read('slug'),
+            // Looked up only when it matters: the address may need related models
+            'slug_fixed' => $keyword !== '' && $source !== null && self::slugValue($slug, $keyword) < 1 && $source->slugFixed($model, $locale),
             'description' => $read('description'),
             'html' => $read('content'),
             'host' => parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost(),
             'conflicts' => $keyword !== '' ? ConflictFinder::find($locale, $keyword, $model->getMorphClass(), $model->getKey()) : [],
         ];
+    }
+
+    /** 1 = the address contains the keyword, 0.5 = its words are spread, 0 = no */
+    private static function slugValue(string $slug, string $keyword): float
+    {
+        $slug = self::forms(str_replace('-', ' ', $slug));
+        $kw = self::forms($keyword);
+
+        return self::findPhrase($slug, $kw)['count'] ? 1 : (! $kw || array_diff($kw, $slug) ? 0 : 0.5);
     }
 
     /** One or more properties of a model or Livewire component as one text. */
@@ -61,7 +72,7 @@ class SeoScore
      * Other forms of the keyword's words count (غسالة, غسالات). Synonyms count in the texts,
      * but the title and the address need the keyword itself.
      *
-     * @param  array{keyword?: ?string, synonyms?: list<string>, title?: ?string, slug?: ?string, description?: ?string, html?: ?string, host?: ?string, conflicts?: array}  $input
+     * @param  array{keyword?: ?string, synonyms?: list<string>, title?: ?string, slug?: ?string, slug_fixed?: bool|string, description?: ?string, html?: ?string, host?: ?string, conflicts?: array}  $input
      * @param  int|null  $ruleset  defaults to seo-panel.ruleset
      * @return array{score: int, checks: list<array{id: string, status: string, n: int|string}>, tips: list<array{id: string, status: string, n: int|string}>, readability: array{score: ?int, checks: list<array{id: string, status: string, n: int}>}}
      */
@@ -119,7 +130,16 @@ class SeoScore
             $add('kw_title', $phraseValue($title, [$kw]));
             $add('kw_title_start', $inTitle['first'] < 0 ? 0 : ($inTitle['first'] <= 2 ? 1 : 0.5));
             $add('kw_description', $phraseValue($description, $phrases));
-            $add('kw_slug', $phraseValue(str_replace('-', ' ', (string) ($input['slug'] ?? '')), [$kw]));
+            $slug = (string) ($input['slug'] ?? '');
+            $slugValue = self::slugValue($slug, (string) $input['keyword']);
+            $fixed = $input['slug_fixed'] ?? false;
+            if ($slugValue < 1 && ($fixed === true || ($slug !== '' && $fixed === $slug))) {
+                // A live address should stay as it is, so it costs no points
+                $score += $weights['kw_slug'] ?? 0;
+                $tips[] = ['id' => 'kw_slug_fixed', 'status' => 'ok', 'n' => ''];
+            } else {
+                $add('kw_slug', $slugValue);
+            }
             $add('kw_intro', $phraseValue(implode(' ', array_slice(Html::spaces($text), 0, Checks::limit('intro_words'))), $phrases));
             $add('kw_heading', $best(array_map(Html::toText(...), $headings[1])));
             // Long phrases weigh more words, so allow at least 3 uses before calling it stuffing
