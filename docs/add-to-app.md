@@ -19,7 +19,7 @@ php artisan vendor:publish --tag=seo-panel-config
 php artisan migrate
 ```
 
-The package adds only new tables that start with `seo_`. If the app already has a table with one of those names, stop and ask before migrating.
+The package adds only new tables that start with `seo_`. An existing `seo_redirects` table is left alone (from 1.8.2): keep `redirects` off there. If the app already has a table with one of the other names, stop and ask before migrating.
 
 ## 3. Find the tables
 

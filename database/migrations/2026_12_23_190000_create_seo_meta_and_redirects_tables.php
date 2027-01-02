@@ -21,6 +21,12 @@ return new class extends Migration
             $table->unique(['model_type', 'model_id', 'locale'], 'seo_meta_model_unique');
         });
 
+        // The app has redirects of its own in a table with this name: leave it alone.
+        // The package's redirects feature is off by default and cannot be used in such an app.
+        if (Schema::hasTable('seo_redirects')) {
+            return;
+        }
+
         Schema::create('seo_redirects', function (Blueprint $table) {
             $table->id();
             // Hashes are exact, unlike database collations that can treat similar Arabic letters as equal
@@ -34,7 +40,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('seo_redirects');
+        // Only our own table has to_hash
+        if (Schema::hasColumn('seo_redirects', 'to_hash')) {
+            Schema::drop('seo_redirects');
+        }
+
         Schema::dropIfExists('seo_meta');
     }
 };

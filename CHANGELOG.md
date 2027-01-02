@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2 - 2027-01-02
+
+- Fixed: `php artisan migrate` stopped half-way in an app that already has its own `seo_redirects` table. That table is now left alone, also on rollback. Keep `redirects` off in such an app. Nothing changes for apps that already use the package.
+
 ## 1.8.1 - 2026-12-28
 
 Run `php artisan seo-panel:rescore` after updating. No score goes down. No migration needed.
